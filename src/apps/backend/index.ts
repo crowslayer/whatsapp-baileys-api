@@ -27,6 +27,7 @@ async function bootstrap(): Promise<void> {
       configDir: 'apps/backend/dependency-injection/services',
       rootPath,
     });
+
     const config = container.get<IConfig>('api.config');
     const logger = container.get<ILogger>('shared.logger');
 

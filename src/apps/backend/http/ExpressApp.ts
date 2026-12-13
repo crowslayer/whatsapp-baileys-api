@@ -1,6 +1,7 @@
 // src/infrastructure/http/ExpressApp.ts
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path, { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import express, { Application } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -26,9 +27,6 @@ import { ITokenVerifier } from '@apps/backend/http/validators/token/Index';
 import { ILogger } from '@shared/domain/Logger';
 import { ConfigurationError } from '@shared/infrastructure/errors/ConfigurationError';
 
-const _filename = fileURLToPath(import.meta.url);
-const _dirname = dirname(_filename);
-
 export class ExpressApp {
   private _app: express.Application;
   private _config: IConfig;
@@ -51,14 +49,30 @@ export class ExpressApp {
     this.initMiddlewares();
 
     if (!isProd) {
-      const filename = fileURLToPath(import.meta.url);
-      const pathViews = dirname(filename);
-      this._app.set('view engine', 'ejs');
-      this._app.set('views', path.join(pathViews, '../views'));
+      this.initViews();
     }
 
     this.initRoutes();
     this.errorMiddleware();
+  }
+
+  private initViews(): void {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+
+    const viewsPath =
+      this._config.environment === 'production'
+        ? path.resolve(currentDir, 'views')
+        : path.resolve(currentDir, 'views');
+
+    if (!fs.existsSync(viewsPath)) {
+      this._logger.error(`Views directory not found: ${viewsPath}`);
+      return;
+    }
+
+    this._app.set('view engine', 'ejs');
+    this._app.set('views', viewsPath);
+
+    // this._logger.info(`Views directory configured: ${viewsPath}`);
   }
 
   private initMiddlewares(): void {
@@ -77,6 +91,7 @@ export class ExpressApp {
   private errorMiddleware(): void {
     this._app.use(errorMiddleware(this._logger));
   }
+
   private initHelmet(): void {
     this._app.use(
       helmet({
@@ -85,8 +100,8 @@ export class ExpressApp {
             defaultSrc: ["'none'"],
             scriptSrc: ["'none'"],
             scriptSrcAttr: ["'none'"],
-            styleSrc: ["'self'"],
-            imgSrc: ["'self'"],
+            // styleSrc: ["'none'"],
+            // imgSrc: ["'none'"],
             fontSrc: ["'self'"],
             connectSrc: ["'self'"],
             objectSrc: ["'none'"],
@@ -111,6 +126,7 @@ export class ExpressApp {
     );
     this._app.disable('x-powered-by');
   }
+
   private initCors(): void {
     this._app.use(createCorsMiddleware(this._config, this._logger));
   }
