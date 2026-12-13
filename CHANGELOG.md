@@ -1,3 +1,22 @@
+## [1.8.0](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.7.6...v1.8.0) (2026-12-13)
+
+### New Features
+
+* **baileys:** route messages and WhatsApp events ([e5b443e](https://github.com/crowslayer/whatsapp-baileys-api/commit/e5b443e759f4b2f748e064c757e26fbc0c62f658))
+* **chats:** persist Baileys chat updates ([55ca0a9](https://github.com/crowslayer/whatsapp-baileys-api/commit/55ca0a91cf05c01877e64d66b424146dd1850f49))
+
+### Correction of Errors
+
+* **instances:** persist connection and pairing state ([0da84ee](https://github.com/crowslayer/whatsapp-baileys-api/commit/0da84ee5358e7afc466de73e4f1466919f476090))
+
+### Code Refactoring
+
+* **backend:** improve view initialization and node protocol imports ([5d6e266](https://github.com/crowslayer/whatsapp-baileys-api/commit/5d6e26695f1b9c1933cd47a712b8dac5f79b593d))
+
+### Build System (pnpm/ts)
+
+* **backend:** bundle EJS templates ([f6eec07](https://github.com/crowslayer/whatsapp-baileys-api/commit/f6eec076e5f0964d8f76ec6570dc5775631069d6))
+
 ## [1.7.6](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.7.5...v1.7.6) (2026-11-21)
 
 ### Code Refactoring
