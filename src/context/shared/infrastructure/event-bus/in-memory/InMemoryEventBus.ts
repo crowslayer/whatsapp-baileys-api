@@ -14,7 +14,7 @@ export class InMemoryEventBus implements IEventBus {
       events.map(async (event) => {
         const handlers = this._subscribers.get(event.eventName) ?? new Set();
 
-        await Promise.all([...handlers].map((handler) => handler(event)));
+        await Promise.allSettled([...handlers].map((handler) => handler(event)));
       })
     );
   }

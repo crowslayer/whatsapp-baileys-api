@@ -1,83 +1,210 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { WhatsAppInstanceRuntime } from '@modules/instances/application/runtime/WhatsAppInstanceRuntime';
+import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
+import { Name } from '@modules/instances/domain/Name';
+import type { IEventBus } from '@shared/domain/event/IEventBus';
+
 const { runtimeMocks } = vi.hoisted(() => ({
   runtimeMocks: {
-    connection: { connect: vi.fn().mockResolvedValue(undefined), getSocket: vi.fn().mockReturnValue({}), disconnect: vi.fn().mockResolvedValue(undefined) },
-    messaging: { sendText: vi.fn() }, groups: { createGroup: vi.fn() }, presence: { sendPresence: vi.fn() },
-    profile: { getStatus: vi.fn() }, privacy: { fetchBlocklist: vi.fn() }, chatState: { archiveChat: vi.fn() },
+    connection: {
+      connect: vi.fn().mockResolvedValue(undefined),
+      getSocket: vi.fn().mockReturnValue({}),
+      disconnect: vi.fn().mockResolvedValue(undefined),
+      onDisconnect: vi.fn(),
+    },
+    messaging: { sendText: vi.fn() },
+    groups: { createGroup: vi.fn() },
+    presence: { sendPresence: vi.fn() },
+    profile: { getStatus: vi.fn() },
+    privacy: { fetchBlocklist: vi.fn() },
+    chatState: { archiveChat: vi.fn() },
     bind: vi.fn(),
   },
 }));
 
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysConnection', () => ({ BaileysConnection: vi.fn(function () { return runtimeMocks.connection; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysMessageService', () => ({ BaileysMessageService: vi.fn(function () { return runtimeMocks.messaging; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysGroupsService', () => ({ BaileysGroupsService: vi.fn(function () { return runtimeMocks.groups; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysPresenceService', () => ({ BaileysPresenceService: vi.fn(function () { return runtimeMocks.presence; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysProfileService', () => ({ BaileysProfileService: vi.fn(function () { return runtimeMocks.profile; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysPrivacyService', () => ({ BaileysPrivacyService: vi.fn(function () { return runtimeMocks.privacy; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysChatStateService', () => ({ BaileysChatStateService: vi.fn(function () { return runtimeMocks.chatState; }) }));
-vi.mock('@shared/infrastructure/baileys/adapter/BaileysEventRouter', () => ({ BaileysEventRouter: vi.fn(function () { return { bind: runtimeMocks.bind }; }) }));
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysConnection', () => ({
+  BaileysConnection: vi.fn(function () {
+    return runtimeMocks.connection;
+  }),
+}));
 
-import { WhatsAppInstanceRuntime } from '@modules/instances/application/runtime/WhatsAppInstanceRuntime';
-import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
-import { Name } from '@modules/instances/domain/Name';
-import type { IInstanceRepository } from '@modules/instances/domain/IInstanceRepository';
-import type { IBaileysEventHandlers } from '@modules/instances/application/events/IBaileysEventHandlers';
-import type { IConnectionEventBus, ConnectionEvents } from '@modules/instances/domain/IConnectionEventBus';
-import type { IConnectionStateStore } from '@modules/instances/application/runtime/IConnectionStateStore';
-import type { IEventBus } from '@shared/domain/event/IEventBus';
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysMessageService', () => ({
+  BaileysMessageService: vi.fn(function () {
+    return runtimeMocks.messaging;
+  }),
+}));
+
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysGroupsService', () => ({
+  BaileysGroupsService: vi.fn(function () {
+    return runtimeMocks.groups;
+  }),
+}));
+
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysPresenceService', () => ({
+  BaileysPresenceService: vi.fn(function () {
+    return runtimeMocks.presence;
+  }),
+}));
+
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysProfileService', () => ({
+  BaileysProfileService: vi.fn(function () {
+    return runtimeMocks.profile;
+  }),
+}));
+
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysPrivacyService', () => ({
+  BaileysPrivacyService: vi.fn(function () {
+    return runtimeMocks.privacy;
+  }),
+}));
+
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysChatStateService', () => ({
+  BaileysChatStateService: vi.fn(function () {
+    return runtimeMocks.chatState;
+  }),
+}));
+
+vi.mock('@shared/infrastructure/baileys/adapter/BaileysEventRouter', () => ({
+  BaileysEventRouter: vi.fn(function () {
+    return { bind: runtimeMocks.bind };
+  }),
+}));
 
 describe('WhatsAppInstanceRuntime', () => {
+  const socket = {};
+
+  let runtime: WhatsAppInstanceRuntime;
+  let instance: InstanceAggregate;
+
+  const createRuntime = () => {
+    instance = InstanceAggregate.create({
+      name: Name.create('Primary'),
+    });
+
+    runtime = new WhatsAppInstanceRuntime(instance, {
+      publish: vi.fn(),
+    } as unknown as IEventBus);
+
+    return runtime;
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+
     runtimeMocks.connection.connect.mockResolvedValue(undefined);
+    runtimeMocks.connection.getSocket.mockReturnValue(socket);
+    runtimeMocks.connection.disconnect.mockResolvedValue(undefined);
   });
-  afterEach(() => vi.restoreAllMocks());
 
-  it('starts services, binds events and stops the underlying connection', async () => {
-    // Arrange
-    const instance = InstanceAggregate.create({ name: Name.create('Primary') });
-    const runtime = new WhatsAppInstanceRuntime(
-      instance,
-      { update: vi.fn() } as unknown as IInstanceRepository,
-      {} as IBaileysEventHandlers,
-      { clear: vi.fn() } as unknown as IConnectionStateStore,
-      { on: vi.fn() } as unknown as IConnectionEventBus,
-      { publish: vi.fn() } as unknown as IEventBus
-    );
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
-    // Act
+  it('connects using the provided phone number', async () => {
+    createRuntime();
+
     await runtime.start('5215555555555');
-    await runtime.stop();
 
-    // Assert
     expect(runtimeMocks.connection.connect).toHaveBeenCalledWith('5215555555555');
+  });
+
+  it('connects without a phone number', async () => {
+    createRuntime();
+
+    await runtime.start();
+
+    expect(runtimeMocks.connection.connect).toHaveBeenCalledWith(undefined);
+  });
+
+  it('registers a disconnect handler during initialization', async () => {
+    createRuntime();
+
+    await runtime.start();
+
+    expect(runtimeMocks.connection.onDisconnect).toHaveBeenCalledOnce();
+    expect(runtimeMocks.connection.onDisconnect).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it('initializes all services using the connection socket', async () => {
+    createRuntime();
+
+    await runtime.start();
+
+    expect(runtimeMocks.connection.getSocket).toHaveBeenCalledOnce();
+
     expect(runtime.messaging).toBe(runtimeMocks.messaging);
     expect(runtime.groups).toBe(runtimeMocks.groups);
+    expect(runtime.presence).toBe(runtimeMocks.presence);
+    expect(runtime.profile).toBe(runtimeMocks.profile);
+    expect(runtime.privacy).toBe(runtimeMocks.privacy);
+    expect(runtime.chatState).toBe(runtimeMocks.chatState);
+  });
+
+  it('binds the Baileys event router after connecting', async () => {
+    createRuntime();
+
+    await runtime.start();
+
+    expect(runtimeMocks.connection.connect).toHaveBeenCalledOnce();
+    expect(runtimeMocks.connection.getSocket).toHaveBeenCalledOnce();
     expect(runtimeMocks.bind).toHaveBeenCalledOnce();
+  });
+
+  it('stops the underlying connection', async () => {
+    createRuntime();
+
+    await runtime.start();
+    await runtime.stop();
+
     expect(runtimeMocks.connection.disconnect).toHaveBeenCalledOnce();
   });
 
-  it('persists matching connection events and notifies disconnect listeners', async () => {
-    // Arrange
-    const callbacks: Partial<Record<keyof ConnectionEvents, (data: unknown) => void>> = {};
-    const connectionBus = { on: vi.fn((event: keyof ConnectionEvents, handler: (data: never) => void) => { callbacks[event] = handler as (data: unknown) => void; }) } as unknown as IConnectionEventBus;
-    const instance = InstanceAggregate.create({ name: Name.create('Primary') });
-    const repository = { update: vi.fn().mockResolvedValue(undefined) } as unknown as IInstanceRepository;
-    const connectionStore = { clear: vi.fn().mockResolvedValue(undefined) } as unknown as IConnectionStateStore;
-    const eventBus = { publish: vi.fn().mockResolvedValue(undefined) } as unknown as IEventBus;
-    const runtime = new WhatsAppInstanceRuntime(instance, repository, {} as IBaileysEventHandlers, connectionStore, connectionBus, eventBus);
-    const disconnected = vi.fn();
-    runtime.onDisconnect(disconnected);
+  it('forwards disconnect events to the registered handler', async () => {
+    createRuntime();
 
-    // Act
+    const handler = vi.fn();
+
+    runtime.onDisconnect(handler);
+
     await runtime.start();
-    await (callbacks.connected as (data: ConnectionEvents['connected']) => Promise<void>)({ instanceId: instance.instanceId, phone: '5215555555555' });
-    await (callbacks.disconnected as (data: ConnectionEvents['disconnected']) => Promise<void>)({ instanceId: instance.instanceId, type: 'TRANSIENT', reason: 'network' });
 
-    // Assert
-    expect(repository.update).toHaveBeenCalledTimes(2);
-    expect(connectionStore.clear).toHaveBeenCalledWith(instance.instanceId);
-    expect(disconnected).toHaveBeenCalledWith({ instanceId: instance.instanceId, type: 'TRANSIENT', reason: 'network' });
+    const registeredCallback = runtimeMocks.connection.onDisconnect.mock.calls[0][0];
+
+    const event = {
+      type: 'TRANSIENT',
+      reason: 'Connection lost',
+    };
+
+    registeredCallback(event);
+
+    expect(handler).toHaveBeenCalledWith(event);
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it('does not fail when no disconnect handler is registered', async () => {
+    createRuntime();
+
+    await runtime.start();
+
+    const registeredCallback = runtimeMocks.connection.onDisconnect.mock.calls[0][0];
+
+    expect(() => {
+      registeredCallback({
+        type: 'TRANSIENT',
+        reason: 'Connection lost',
+      });
+    }).not.toThrow();
+  });
+
+  it('does not initialize services when connection fails', async () => {
+    createRuntime();
+
+    runtimeMocks.connection.connect.mockRejectedValueOnce(new Error('Connection failed'));
+
+    await expect(runtime.start()).rejects.toThrow('Connection failed');
+
+    expect(runtimeMocks.connection.getSocket).not.toHaveBeenCalled();
+    expect(runtimeMocks.bind).not.toHaveBeenCalled();
   });
 });

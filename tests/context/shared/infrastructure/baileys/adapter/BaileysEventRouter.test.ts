@@ -1,60 +1,533 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WASocket } from '@whiskeysockets/baileys';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BaileysEventRouter } from '@shared/infrastructure/baileys/adapter/BaileysEventRouter';
-import type { IBaileysEventHandlers } from '@modules/instances/application/events/IBaileysEventHandlers';
 import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
 import { Name } from '@modules/instances/domain/Name';
 import type { IEventBus } from '@shared/domain/event/IEventBus';
+import { BaileysEventRouter } from '@shared/infrastructure/baileys/adapter/BaileysEventRouter';
 
 describe('BaileysEventRouter', () => {
-  beforeEach(() => vi.clearAllMocks());
-  afterEach(() => vi.restoreAllMocks());
+  let dispatch: ((events: never) => Promise<void>) | undefined;
+  let publish: ReturnType<typeof vi.fn>;
+  let socket: WASocket;
+  let instance: InstanceAggregate;
+  let router: BaileysEventRouter;
 
-  it('maps chat events and forwards updates to their handlers', async () => {
-    // Arrange
-    let dispatch: ((events: never) => Promise<void>) | undefined;
-    const socket = { ev: { process: vi.fn((handler: (events: never) => Promise<void>) => { dispatch = handler; }) } } as unknown as WASocket;
-    const handlers = {
-      onChatsUpsert: vi.fn().mockResolvedValue(undefined),
-      onChatsUpdate: vi.fn().mockResolvedValue(undefined),
-      onChatsDelete: vi.fn().mockResolvedValue(undefined),
-      onContactsUpsert: vi.fn().mockResolvedValue(undefined),
-    } as unknown as IBaileysEventHandlers;
-    const instance = InstanceAggregate.create({ name: Name.create('Primary') });
-    const router = new BaileysEventRouter(socket, instance, handlers, { publish: vi.fn() } as unknown as IEventBus);
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    dispatch = undefined;
+    publish = vi.fn();
+
+    socket = {
+      ev: {
+        process: vi.fn((handler: (events: never) => Promise<void>) => {
+          dispatch = handler;
+        }),
+      },
+    } as unknown as WASocket;
+
+    instance = InstanceAggregate.create({
+      name: Name.create('Primary'),
+    });
+
+    router = new BaileysEventRouter(socket, instance, { publish } as unknown as IEventBus);
+
     router.bind();
-
-    // Act
-    await dispatch?.({
-      'chats.upsert': [{ id: '1@s.whatsapp.net', name: 'Alice', unreadCount: 2 }],
-      'chats.update': [{ id: '1@s.whatsapp.net', archived: true }],
-      'chats.delete': ['2@s.whatsapp.net'],
-      'contacts.upsert': [{ id: '1@s.whatsapp.net' }],
-    } as never);
-
-    // Assert
-    expect(handlers.onChatsUpsert).toHaveBeenCalledWith(
-      [expect.objectContaining({ chatId: '1@s.whatsapp.net', instanceId: instance.instanceId, name: 'Alice', unreadCount: 2 })],
-      false
-    );
-    expect(handlers.onChatsUpdate).toHaveBeenCalledWith([expect.objectContaining({ chatId: '1@s.whatsapp.net', isArchived: true })]);
-    expect(handlers.onChatsDelete).toHaveBeenCalledWith(['2@s.whatsapp.net']);
-    expect(handlers.onContactsUpsert).toHaveBeenCalledOnce();
   });
 
-  it('ignores chat records that do not have an id', async () => {
-    // Arrange
-    let dispatch: ((events: never) => Promise<void>) | undefined;
-    const socket = { ev: { process: vi.fn((handler: (events: never) => Promise<void>) => { dispatch = handler; }) } } as unknown as WASocket;
-    const handlers = { onChatsUpsert: vi.fn() } as unknown as IBaileysEventHandlers;
-    const router = new BaileysEventRouter(socket, InstanceAggregate.create({ name: Name.create('Primary') }), handlers, { publish: vi.fn() } as unknown as IEventBus);
-    router.bind();
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
-    // Act
-    await dispatch?.({ 'chats.upsert': [{ name: 'No id' }] } as never);
+  it('registers the Baileys event processor', () => {
+    expect(socket.ev.process).toHaveBeenCalledOnce();
+    expect(dispatch).toBeDefined();
+  });
 
-    // Assert
-    expect(handlers.onChatsUpsert).not.toHaveBeenCalled();
+  describe('Messages', () => {
+    it('does not publish messages when the upsert type is not notify', async () => {
+      await dispatch?.({
+        'messages.upsert': {
+          type: 'append',
+          messages: [
+            {
+              key: {
+                remoteJid: '1@s.whatsapp.net',
+                fromMe: false,
+              },
+              message: {
+                conversation: 'Hello',
+              },
+            },
+          ],
+        },
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('ignores outgoing messages', async () => {
+      await dispatch?.({
+        'messages.upsert': {
+          type: 'notify',
+          messages: [
+            {
+              key: {
+                remoteJid: '1@s.whatsapp.net',
+                fromMe: true,
+              },
+              message: {
+                conversation: 'Hello',
+              },
+            },
+          ],
+        },
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('ignores messages without content', async () => {
+      await dispatch?.({
+        'messages.upsert': {
+          type: 'notify',
+          messages: [
+            {
+              key: {
+                remoteJid: '1@s.whatsapp.net',
+                fromMe: false,
+              },
+              message: undefined,
+            },
+          ],
+        },
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('History Sync', () => {
+    it('publishes chats from history synchronization', async () => {
+      await dispatch?.({
+        'messaging-history.set': {
+          chats: [
+            {
+              id: '1@s.whatsapp.net',
+              name: 'Alice',
+              unreadCount: 2,
+              archived: false,
+              muteEndTime: 0,
+              lastMsgTimestamp: 1700000000,
+            },
+          ],
+        },
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          isHistorySync: true,
+          chats: [
+            expect.objectContaining({
+              chatId: '1@s.whatsapp.net',
+              instanceId: instance.id,
+              name: 'Alice',
+              type: 'chat',
+              unreadCount: 2,
+              isArchived: false,
+              isMuted: false,
+            }),
+          ],
+        },
+      });
+    });
+
+    it('does not publish history when there are no chats', async () => {
+      await dispatch?.({
+        'messaging-history.set': {
+          chats: [],
+        },
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Chats', () => {
+    it('publishes chat upsert events', async () => {
+      await dispatch?.({
+        'chats.upsert': [
+          {
+            id: '1@s.whatsapp.net',
+            name: 'Alice',
+            unreadCount: 2,
+            archived: false,
+            muteEndTime: 0,
+            lastMsgTimestamp: 1700000000,
+          },
+        ],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          isHistorySync: false,
+          chats: [
+            expect.objectContaining({
+              chatId: '1@s.whatsapp.net',
+              instanceId: instance.id,
+              name: 'Alice',
+              type: 'chat',
+              unreadCount: 2,
+              isArchived: false,
+              isMuted: false,
+            }),
+          ],
+        },
+      });
+    });
+
+    it('ignores chat records without an id', async () => {
+      await dispatch?.({
+        'chats.upsert': [{ name: 'No id' }],
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('publishes chat update events', async () => {
+      await dispatch?.({
+        'chats.update': [
+          {
+            id: '1@s.whatsapp.net',
+            unreadCount: 3,
+            archived: true,
+            muteEndTime: 1700000000,
+          },
+        ],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: [
+          {
+            chatId: '1@s.whatsapp.net',
+            instanceId: instance.instanceId,
+            unreadCount: 3,
+            isArchived: true,
+            isMuted: true,
+          },
+        ],
+      });
+    });
+
+    it('publishes chat delete events', async () => {
+      await dispatch?.({
+        'chats.delete': ['2@s.whatsapp.net'],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          chats: ['2@s.whatsapp.net'],
+        },
+      });
+    });
+  });
+
+  describe('Contacts', () => {
+    it('publishes contact upsert events', async () => {
+      await dispatch?.({
+        'contacts.upsert': [
+          {
+            id: '1@s.whatsapp.net',
+            name: 'Alice',
+          },
+        ],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          contacts: [
+            {
+              contactId: '1@s.whatsapp.net',
+              id: '1@s.whatsapp.net',
+              name: 'Alice',
+            },
+          ],
+        },
+      });
+    });
+
+    it('publishes contact update events', async () => {
+      await dispatch?.({
+        'contacts.update': [
+          {
+            id: '1@s.whatsapp.net',
+            name: 'Alice Updated',
+          },
+        ],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          contacts: [
+            {
+              contactId: '1@s.whatsapp.net',
+              id: '1@s.whatsapp.net',
+              name: 'Alice Updated',
+            },
+          ],
+        },
+      });
+    });
+  });
+
+  describe('Groups', () => {
+    it('publishes group upsert events', async () => {
+      await dispatch?.({
+        'groups.upsert': [
+          {
+            id: '123@g.us',
+            subject: 'Test Group',
+            desc: 'Group description',
+            owner: '1@s.whatsapp.net',
+            creation: 1700000000,
+            inviteCode: 'invite-code',
+            participants: [
+              {
+                id: '1@s.whatsapp.net',
+                admin: 'superadmin',
+              },
+              {
+                id: '2@s.whatsapp.net',
+                admin: null,
+              },
+            ],
+          },
+        ],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          groups: [
+            {
+              id: '123@g.us',
+              subject: 'Test Group',
+              description: 'Group description',
+              ownerId: '1@s.whatsapp.net',
+              participantCount: 2,
+              inviteCode: 'invite-code',
+              participants: [
+                {
+                  id: '1@s.whatsapp.net',
+                  isAdmin: false,
+                  isSuperAdmin: true,
+                },
+                {
+                  id: '2@s.whatsapp.net',
+                  isAdmin: false,
+                  isSuperAdmin: false,
+                },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    it('publishes group update events', async () => {
+      await dispatch?.({
+        'groups.update': [
+          {
+            id: '123@g.us',
+            subject: 'Updated Group',
+            desc: 'Updated description',
+            owner: '1@s.whatsapp.net',
+            creation: 1700000000,
+            inviteCode: 'new-code',
+            participants: [
+              {
+                id: '1@s.whatsapp.net',
+                admin: 'admin',
+              },
+            ],
+          },
+        ],
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          updates: [
+            {
+              id: '123@g.us',
+              subject: 'Updated Group',
+              description: 'Updated description',
+              ownerId: '1@s.whatsapp.net',
+              participantCount: 1,
+              inviteCode: 'new-code',
+              participants: [
+                {
+                  id: '1@s.whatsapp.net',
+                  isAdmin: true,
+                  isSuperAdmin: false,
+                },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    it('publishes group participant update events', async () => {
+      await dispatch?.({
+        'group-participants.update': {
+          id: '123@g.us',
+          author: '1@s.whatsapp.net',
+          action: 'add',
+          participants: [
+            {
+              id: '2@s.whatsapp.net',
+              isAdmin: false,
+              isSuperAdmin: false,
+            },
+          ],
+        },
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          participants: {
+            id: '123@g.us',
+            author: '1@s.whatsapp.net',
+            action: 'add',
+            participants: [
+              {
+                id: '2@s.whatsapp.net',
+                isAdmin: false,
+                isSuperAdmin: false,
+              },
+            ],
+          },
+        },
+      });
+    });
+  });
+
+  describe('Calls', () => {
+    it('publishes call events', async () => {
+      const calls = [
+        {
+          id: 'call-1',
+          from: '1@s.whatsapp.net',
+        },
+      ];
+
+      await dispatch?.({
+        call: calls,
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: { calls },
+      });
+    });
+  });
+
+  describe('Labels', () => {
+    it('publishes label association events', async () => {
+      const association = {
+        chatId: '1@s.whatsapp.net',
+        labelId: 'label-1',
+        type: 'add',
+      };
+
+      await dispatch?.({
+        'labels.association': {
+          association,
+          type: 'add',
+        },
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: {
+          association,
+          type: 'add',
+        },
+      });
+    });
+
+    it('publishes label edit events', async () => {
+      const label = {
+        id: 'label-1',
+        name: 'Important',
+        color: 1,
+      };
+
+      await dispatch?.({
+        'labels.edit': label,
+      } as never);
+
+      expect(publish).toHaveBeenCalledOnce();
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event).toMatchObject({
+        aggregateId: instance.instanceId,
+        payload: label,
+      });
+    });
   });
 });

@@ -1,19 +1,29 @@
-import { Chat, WASocket } from '@whiskeysockets/baileys';
+import { Chat, GroupMetadata, WASocket } from '@whiskeysockets/baileys';
 
 import { EventId } from '@shared/domain/event/EventId';
 import { IEventBus } from '@shared/domain/event/IEventBus';
 import { BaileysMessageMapper } from '@shared/infrastructure/baileys/mappers/BaileysMessageMapper';
 
+import { WhatsAppChatsDeletedEvent } from '@modules/chats/domain/events/WhatsAppChatsDeletedEvent';
+import { WhatsAppChatsUpdatedEvent } from '@modules/chats/domain/events/WhatsAppChatsUpdatedEvent';
+import { WhatsAppChatsUpsertedEvent } from '@modules/chats/domain/events/WhatsAppChatsUpsertedEvent';
 import { IChat } from '@modules/chats/domain/IChat';
-import { IBaileysEventHandlers } from '@modules/instances/application/events/IBaileysEventHandlers';
+import { WhatsAppContactsUpdatedEvent } from '@modules/contacts/domain/events/WhatsAppContactsUpdatedEvent';
+import { WhatsAppContactsUpsertedEvent } from '@modules/contacts/domain/events/WhatsAppContactsUpsertedEvent';
+import { WhatsAppGroupParticipantsUpdateEvent } from '@modules/groups/domain/events/WhatsAppGroupParticipantsUpdateEvent';
+import { WhatsAppGroupUpdateEvent } from '@modules/groups/domain/events/WhatsAppGroupUpdateEvent';
+import { WhatsAppGroupUpsertEvent } from '@modules/groups/domain/events/WhatsAppGroupUpsertEvent';
+import { IGroupDetails } from '@modules/groups/domain/IGroupService';
+import { WhatsAppCallReceivedEvent } from '@modules/instances/domain/events/WhatsAppCallReceivedEvent';
 import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
+import { WhastAppLabelAssociationEvent } from '@modules/labels/domain/events/WhastAppLabelAssociationEvent';
+import { WhastAppLabelEditEvent } from '@modules/labels/domain/events/WhastAppLabelEditEvent';
 import { IncomingWhatsAppMessage } from '@modules/messages/domain/events/IncomingWhatsAppMessage';
 
 export class BaileysEventRouter {
   constructor(
     private readonly socket: WASocket,
     private readonly instance: InstanceAggregate,
-    private readonly handlers: IBaileysEventHandlers,
     private readonly eventBus: IEventBus
   ) {}
 
@@ -28,29 +38,21 @@ export class BaileysEventRouter {
         const { messages, type } = events['messages.upsert'];
 
         if (type === 'notify') {
-          await Promise.all(
-            messages.map((msg) => {
-              if (!msg.key.fromMe && msg.message) {
-                const payload = BaileysMessageMapper.toIncomingMessage(
-                  this.instance.instanceId,
-                  msg
-                );
-
-                if (!payload) {
-                  return;
-                }
-
-                this.eventBus.publish([
-                  IncomingWhatsAppMessage.create({
-                    aggregateId: this.instance.instanceId,
-                    eventId: EventId.create().value,
-                    occurredOn: new Date(),
-                    payload,
-                  }),
-                ]);
-              }
-            })
-          );
+          const domainEvents = messages
+            .filter((msg) => !msg.key.fromMe && msg.message)
+            .map((msg) => BaileysMessageMapper.toIncomingMessage(this.instance.instanceId, msg))
+            .filter((payload): payload is NonNullable<typeof payload> => Boolean(payload))
+            .map((payload) =>
+              IncomingWhatsAppMessage.create({
+                aggregateId: this.instance.instanceId,
+                eventId: EventId.create().value,
+                occurredOn: new Date(),
+                payload,
+              })
+            );
+          if (domainEvents.length > 0) {
+            this.eventBus.publish(domainEvents);
+          }
         }
       }
 
@@ -62,7 +64,16 @@ export class BaileysEventRouter {
 
         if (chats?.length) {
           const mapped = chats.map((chat) => this.mapChat(chat)).filter((c) => c !== null);
-          await this.handlers.onChatsUpsert?.(mapped, true);
+          if (mapped.length > 0) {
+            this.eventBus.publish([
+              WhatsAppChatsUpsertedEvent.create({
+                aggregateId: this.instance.instanceId,
+                eventId: EventId.create().value,
+                occurredOn: new Date(),
+                payload: { chats: mapped, isHistorySync: true },
+              }),
+            ]);
+          }
         }
       }
 
@@ -73,12 +84,19 @@ export class BaileysEventRouter {
         const mapped = events['chats.upsert'].map((c) => this.mapChat(c)).filter((c) => c !== null);
 
         if (mapped.length > 0) {
-          await this.handlers.onChatsUpsert?.(mapped, false);
+          this.eventBus.publish([
+            WhatsAppChatsUpsertedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: { chats: mapped, isHistorySync: false },
+            }),
+          ]);
         }
       }
 
       if (events['chats.update']) {
-        const partial = events['chats.update'].map((u) => ({
+        const updates = events['chats.update'].map((u) => ({
           chatId: String(u.id),
           instanceId: this.instance.instanceId,
           ...(u.unreadCount !== undefined && { unreadCount: u.unreadCount ?? 0 }),
@@ -86,62 +104,209 @@ export class BaileysEventRouter {
           ...(u.muteEndTime !== undefined && { isMuted: Number(u.muteEndTime) > 0 }),
         }));
 
-        await this.handlers.onChatsUpdate?.(partial);
+        if (updates.length > 0) {
+          this.eventBus.publish([
+            WhatsAppChatsUpdatedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: updates,
+            }),
+          ]);
+        }
       }
 
       if (events['chats.delete']) {
-        await this.handlers.onChatsDelete?.(events['chats.delete']);
+        const chats = events['chats.delete'];
+
+        if (chats) {
+          this.eventBus.publish([
+            WhatsAppChatsDeletedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: { chats },
+            }),
+          ]);
+        }
       }
 
       // ─────────────────────────────────────────────
       // Contacts
       // ─────────────────────────────────────────────
       if (events['contacts.upsert']) {
-        await this.handlers.onContactsUpsert?.(events['contacts.upsert']);
+        const contacts = events['contacts.upsert'].map((contact) => {
+          return {
+            contactId: contact.id,
+            ...contact,
+          };
+        });
+
+        if (contacts) {
+          this.eventBus.publish([
+            WhatsAppContactsUpsertedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: { contacts },
+            }),
+          ]);
+        }
       }
 
       if (events['contacts.update']) {
-        await this.handlers.onContactsUpdate?.(events['contacts.update']);
+        const contacts = events['contacts.update'].map((contact) => {
+          return {
+            contactId: contact.id,
+            ...contact,
+          };
+        });
+
+        if (contacts) {
+          this.eventBus.publish([
+            WhatsAppContactsUpdatedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: { contacts },
+            }),
+          ]);
+        }
       }
 
       // ─────────────────────────────────────────────
       // Presence
       // ─────────────────────────────────────────────
       if (events['presence.update']) {
-        await this.handlers.onPresenceUpdate?.(events['presence.update']);
+        // await this.handlers.onPresenceUpdate?.(events['presence.update']);
       }
 
       // ─────────────────────────────────────────────
       // Groups
       // ─────────────────────────────────────────────
       if (events['groups.upsert']) {
-        await this.handlers.onGroupsUpsert?.(events['groups.upsert']);
+        const groups = events['groups.upsert'].map((group) => this.toGroupDetails(group));
+        const event = WhatsAppGroupUpsertEvent.create({
+          aggregateId: this.instance.instanceId,
+          eventId: EventId.create().value,
+          occurredOn: new Date(),
+          payload: { groups },
+        });
+
+        this.eventBus.publish([event]);
       }
 
       if (events['groups.update']) {
-        await this.handlers.onGroupsUpdate?.(events['groups.update']);
+        const groups = events['groups.update'].map((group) => {
+          const participants = group.participants
+            ? group.participants.map((participant) => ({
+                id: participant.id,
+                isAdmin: participant.admin === 'admin',
+                isSuperAdmin: participant.admin === 'superadmin',
+              }))
+            : undefined;
+
+          return {
+            id: group.id,
+            subject: group.subject,
+            description: group.desc,
+            ownerId: group.owner,
+            participants,
+            creationDate: group.creation ? new Date(group.creation * 1000) : undefined,
+            participantCount: participants ? participants.length : undefined,
+            inviteCode: group.inviteCode,
+          };
+        });
+
+        const event = WhatsAppGroupUpdateEvent.create({
+          aggregateId: this.instance.instanceId,
+          eventId: EventId.create().value,
+          occurredOn: new Date(),
+          payload: { updates: groups },
+        });
+
+        this.eventBus.publish([event]);
       }
 
       if (events['group-participants.update']) {
-        await this.handlers.onGroupParticipantsUpdate?.(events['group-participants.update']);
+        const participant = events['group-participants.update'];
+        const participants = participant.participants.map((participant) => {
+          return {
+            id: participant.id,
+            isAdmin: participant.isAdmin ?? false,
+            isSuperAdmin: participant.isSuperAdmin ?? false,
+          };
+        });
+
+        const update = {
+          id: participant.id,
+          author: participant.author,
+          authorPn: participant.authorPn ?? undefined,
+          authorUsername: participant.authorUsername ?? undefined,
+          participants,
+          action: participant.action,
+        };
+
+        const event = WhatsAppGroupParticipantsUpdateEvent.create({
+          aggregateId: this.instance.instanceId,
+          eventId: EventId.create().value,
+          occurredOn: new Date(),
+          payload: { participants: update },
+        });
+
+        this.eventBus.publish([event]);
       }
 
       // ─────────────────────────────────────────────
       // Calls
       // ─────────────────────────────────────────────
       if (events['call']) {
-        await this.handlers.onCall?.(events['call']);
+        const calls = events['call'];
+        this.eventBus.publish([
+          WhatsAppCallReceivedEvent.create({
+            aggregateId: this.instance.instanceId,
+            eventId: EventId.create().value,
+            occurredOn: new Date(),
+            payload: { calls },
+          }),
+        ]);
       }
 
       // ─────────────────────────────────────────────
       // Labels
       // ─────────────────────────────────────────────
       if (events['labels.association']) {
-        await this.handlers.onLabelsAssociation?.(events['labels.association']);
+        const label = events['labels.association'];
+        const association = {
+          association: {
+            chatId: label.association.chatId,
+            labelId: label.association.labelId,
+            type: label.association.type,
+          },
+          type: label.type,
+        };
+
+        this.eventBus.publish([
+          WhastAppLabelAssociationEvent.create({
+            aggregateId: this.instance.instanceId,
+            eventId: EventId.create().value,
+            occurredOn: new Date(),
+            payload: association,
+          }),
+        ]);
       }
 
       if (events['labels.edit']) {
-        await this.handlers.onLabelsEdit?.(events['labels.edit']);
+        const label = events['labels.edit'];
+
+        this.eventBus.publish([
+          WhastAppLabelEditEvent.create({
+            aggregateId: this.instance.instanceId,
+            eventId: EventId.create().value,
+            occurredOn: new Date(),
+            payload: label,
+          }),
+        ]);
       }
     });
   }
@@ -163,6 +328,25 @@ export class BaileysEventRouter {
       lastMessageTimestamp: new Date(Number(chat.lastMsgTimestamp)),
       participantCount: chat.participant ? chat.participant.length : undefined,
       description: chat.description || undefined,
+    };
+  }
+
+  private toGroupDetails(metadata: GroupMetadata): IGroupDetails {
+    const participants = metadata.participants.map((participant) => ({
+      id: participant.id,
+      isAdmin: participant.admin === 'admin',
+      isSuperAdmin: participant.admin === 'superadmin',
+    }));
+
+    return {
+      id: metadata.id,
+      subject: metadata.subject,
+      description: metadata.desc ?? undefined,
+      ownerId: metadata.owner ?? undefined,
+      participants,
+      creationDate: metadata.creation ? new Date(metadata.creation * 1000) : undefined,
+      participantCount: participants.length,
+      inviteCode: metadata.inviteCode,
     };
   }
 }

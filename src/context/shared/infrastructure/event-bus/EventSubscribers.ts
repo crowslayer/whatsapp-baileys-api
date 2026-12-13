@@ -9,14 +9,13 @@ export class EventSubscribers implements IEventSubscribers {
 
   static from(container: ContainerBuilder): IEventSubscribers {
     const taggedServices = container.findTaggedServiceIds('subscriber');
-    const servicesIds = Object.keys(taggedServices);
 
     const subscribers: Array<IEventSubscriber<AnyEvent>> = [];
 
-    servicesIds.forEach((id) => {
-      const domainEventSubscriber = container.get<IEventSubscriber<AnyEvent>>(id);
-      subscribers.push(domainEventSubscriber);
-    });
+    for (const service of taggedServices) {
+      const subscriber = container.get<IEventSubscriber<AnyEvent>>(service.id);
+      subscribers.push(subscriber);
+    }
 
     return new EventSubscribers(subscribers);
   }

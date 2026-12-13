@@ -55,7 +55,7 @@ services:
   # =============================================
   # EventSubscribers
   # =============================================
-  application.subscriber.message_received:
+  bot.application.subscriber.message_received:
     class: 'context/modules/bot/application/events/subscribers/IncomingMessageBotSubscriber'
     arguments:
       - '@application.bot.bot_service'
