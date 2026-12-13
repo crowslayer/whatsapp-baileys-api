@@ -18,7 +18,7 @@ export class PairingCodeGeneratedEvent extends Event<
   typeof PairingCodeGeneratedEvent.EVENT_NAME,
   PairingCodePayload
 > {
-  static readonly EVENT_NAME = 'pairingcode.generated' as const;
+  static readonly EVENT_NAME = 'whatsapp.pairingcode.generated' as const;
 
   public readonly eventName = PairingCodeGeneratedEvent.EVENT_NAME;
 

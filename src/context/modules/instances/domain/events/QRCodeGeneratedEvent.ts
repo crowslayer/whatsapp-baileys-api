@@ -16,7 +16,7 @@ export class QRCodeGeneratedEvent extends Event<
   typeof QRCodeGeneratedEvent.EVENT_NAME,
   QrCodePayload
 > {
-  static readonly EVENT_NAME = 'qrcode.generated' as const;
+  static readonly EVENT_NAME = 'whatsapp.qrcode.generated' as const;
 
   readonly payload: Readonly<QrCodePayload>;
 

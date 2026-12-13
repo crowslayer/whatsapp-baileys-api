@@ -1,7 +1,7 @@
 export type ConnectionState = {
   qr?: {
-    base64: string;
-    text: string;
+    qrCode: string;
+    qrText: string;
   };
   pairingCode?: string;
   status?: 'idle' | 'qr' | 'connected';
@@ -10,7 +10,7 @@ export type ConnectionState = {
 export interface IConnectionStateStore {
   get(instanceId: string): Promise<ConnectionState | null>;
 
-  setQR(instanceId: string, qrBase64: string, qrText: string): Promise<void>;
+  setQR(instanceId: string, qrCode: string, qrText: string): Promise<void>;
 
   setPairingCode(instanceId: string, code: string): Promise<void>;
 

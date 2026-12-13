@@ -21,7 +21,7 @@ describe('QRCodeGeneratedEvent', () => {
     const restored = QRCodeGeneratedEvent.fromPrimitives(event.toPrimitives());
 
     // Assert
-    expect(restored.eventName).toBe('qrcode.generated');
+    expect(restored.eventName).toBe('whatsapp.qrcode.generated');
     expect(restored.payload).toEqual(input.payload);
     expect(restored.correlationId).toBe('correlation-1');
     expect(restored.aggregateVersion).toBe(3);

@@ -11,7 +11,7 @@ describe('InstanceDisconnectedEvent', () => {
     const input = {
       eventId: 'event-disconnected',
       aggregateId: 'instance-1',
-      payload: { instanceId: 'instance-1', name: 'Main', reason: 'connection closed' },
+      payload: { instanceId: 'instance-1', type: 'LOGGED_OUT', reason: 'connection closed' },
     };
 
     // Act
@@ -19,8 +19,8 @@ describe('InstanceDisconnectedEvent', () => {
     const restored = InstanceDisconnectedEvent.fromPrimitives(event.toPrimitives());
 
     // Assert
-    expect(restored.eventName).toBe('instance.disconnected');
+    expect(restored.eventName).toBe('whatsapp.instance.disconnected');
     expect(restored.payload.reason).toBe('connection closed');
-    expect(restored.payload.name).toBe('Main');
+    expect(restored.payload.type).toBe('LOGGED_OUT');
   });
 });

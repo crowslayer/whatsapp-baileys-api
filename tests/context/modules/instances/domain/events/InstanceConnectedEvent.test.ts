@@ -20,7 +20,7 @@ describe('InstanceConnectedEvent', () => {
     const restored = InstanceConnectedEvent.fromPrimitives(event.toPrimitives());
 
     // Assert
-    expect(restored.eventName).toBe('instance.connected');
+    expect(restored.eventName).toBe('whatsapp.instance.connected');
     expect(restored.causationId).toBe('event-created');
     expect(restored.payload).toEqual(input.payload);
     expect(Object.isFrozen(restored.payload)).toBe(true);

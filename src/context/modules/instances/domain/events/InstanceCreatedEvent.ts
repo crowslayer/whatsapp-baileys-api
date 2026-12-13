@@ -22,8 +22,10 @@ export class InstanceCreatedEvent extends Event<
   typeof InstanceCreatedEvent.EVENT_NAME,
   InstanceCreatedPayload
 > {
-  static readonly EVENT_NAME = 'instance.created' as const;
+  static readonly EVENT_NAME = 'whatsapp.instance.created' as const;
+
   public readonly eventName = InstanceCreatedEvent.EVENT_NAME;
+
   readonly payload: Readonly<InstanceCreatedPayload>;
 
   private constructor(props: CreateProps) {

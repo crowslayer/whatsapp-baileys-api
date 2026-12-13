@@ -1,84 +1,237 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IEventBus } from '@shared/domain/event/IEventBus';
+import { BaileysConnection } from '@shared/infrastructure/baileys/adapter/BaileysConnection';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mocks } = vi.hoisted(() => {
   const socket = {
-    authState: { creds: { registered: true }, keys: {} },
+    authState: {
+      creds: { registered: true },
+      keys: {},
+    },
     requestPairingCode: vi.fn().mockResolvedValue('123456'),
     ev: { on: vi.fn() },
     user: { id: '5215555555555:1@s.whatsapp.net' },
     end: vi.fn().mockResolvedValue(undefined),
   };
-  const makeSocket = vi.fn(() => socket);
-  const logger = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
+
   return {
     mocks: {
       socket,
-      makeSocket,
-      logger,
-      useAuth: vi.fn().mockResolvedValue({ state: { creds: { registered: true }, keys: {} }, saveCreds: vi.fn() }),
-      latestVersion: vi.fn().mockResolvedValue({ version: [1, 2, 3] }),
-      makeSignalStore: vi.fn().mockReturnValue({}),
-      toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,qr'),
-      emit: vi.fn(),
+      create: vi.fn(),
+      bind: vi.fn(),
+      bindCredentials: vi.fn(),
+      publishPairingCode: vi.fn(),
+      publish: vi.fn(),
     },
   };
 });
 
-vi.mock('@whiskeysockets/baileys', () => ({
-  default: mocks.makeSocket,
-  fetchLatestBaileysVersion: mocks.latestVersion,
-  makeCacheableSignalKeyStore: mocks.makeSignalStore,
-  useMultiFileAuthState: mocks.useAuth,
-  isJidBroadcast: vi.fn().mockReturnValue(false),
-  DisconnectReason: { loggedOut: 401, badSession: 500, multideviceMismatch: 411 },
-}));
-vi.mock('pino', () => ({ default: vi.fn(() => mocks.logger) }));
-vi.mock('qrcode', () => ({ default: { toDataURL: mocks.toDataURL } }));
-vi.mock('node:fs/promises', () => ({ rm: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('@hapi/boom', () => ({ Boom: class { output = { statusCode: 0 }; constructor(_message: string) {} } }));
-vi.mock('@cacheable/node-cache', () => ({ default: class { get() { return undefined; } set() {} del() {} } }));
+vi.mock('@cacheable/node-cache', () => ({
+  default: class {
+    get() {
+      return undefined;
+    }
 
-import { BaileysConnection } from '@shared/infrastructure/baileys/adapter/BaileysConnection';
-import type { IConnectionEventBus } from '@modules/instances/domain/IConnectionEventBus';
+    set() {}
+    del() {}
+  },
+}));
+
+vi.mock('@shared/infrastructure/baileys/connection/BaileysAuthManager', () => ({
+  BaileysAuthManager: class {
+    constructor(_instanceId?: string) {}
+  },
+}));
+
+vi.mock('@shared/infrastructure/baileys/connection/BaileysSocketFactory', () => ({
+  BaileysSocketFactory: class {
+    create = mocks.create;
+  },
+}));
+
+vi.mock('@shared/infrastructure/baileys/connection/BaileysConnectionEventHandler', () => ({
+  BaileysConnectionEventHandler: class {
+    bind = mocks.bind;
+    bindCredentials = mocks.bindCredentials;
+    publishPairingCode = mocks.publishPairingCode;
+  },
+}));
+
+vi.mock('@shared/infrastructure/baileys/connection/BaileysDisconnectClassifier', () => ({
+  BaileysDisconnectClassifier: class {},
+}));
+
+vi.mock('pino', () => {
+  const logger = {
+    warn: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    trace: vi.fn(),
+    fatal: vi.fn(),
+    child: vi.fn(),
+    level: 'info',
+  };
+
+  logger.child.mockReturnValue(logger);
+
+  return {
+    default: vi.fn(() => logger),
+  };
+});
 
 describe('BaileysConnection', () => {
+  let connection: BaileysConnection;
+
+  const createSocketResult = () => ({
+    socket: mocks.socket,
+    saveCreds: vi.fn(),
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.socket.authState.creds.registered = true;
+
+    mocks.socket.end.mockResolvedValue(undefined);
+    mocks.create.mockResolvedValue(createSocketResult());
+    mocks.publishPairingCode.mockResolvedValue(undefined);
+
+    connection = new BaileysConnection('instance-1', {
+      publish: mocks.publish,
+    } as unknown as IEventBus);
   });
-  afterEach(() => vi.restoreAllMocks());
 
   it('initializes the socket and exposes it after connecting', async () => {
-    // Arrange
-    const connection = new BaileysConnection('instance-1', { emit: mocks.emit } as unknown as IConnectionEventBus);
-
-    // Act
     await connection.connect();
 
-    // Assert
-    expect(mocks.useAuth).toHaveBeenCalledOnce();
-    expect(mocks.latestVersion).toHaveBeenCalledOnce();
+    expect(mocks.create).toHaveBeenCalledOnce();
+
+    expect(mocks.bindCredentials).toHaveBeenCalledWith(mocks.socket, expect.any(Function));
+
+    expect(mocks.bind).toHaveBeenCalledWith(mocks.socket);
+
     expect(connection.getSocket()).toBe(mocks.socket);
   });
 
-  it('requests and publishes a pairing code when requested for an unregistered socket', async () => {
-    // Arrange
-    mocks.socket.authState.creds.registered = false;
-    const connection = new BaileysConnection('instance-2', { emit: mocks.emit } as unknown as IConnectionEventBus);
+  it('does not initialize multiple sockets when already connected', async () => {
+    await connection.connect();
+    await connection.connect();
 
-    // Act
+    expect(mocks.create).toHaveBeenCalledOnce();
+  });
+
+  it('does not initialize multiple sockets when already connecting', async () => {
+    let resolveCreate!: (value: ReturnType<typeof createSocketResult>) => void;
+
+    mocks.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        })
+    );
+
+    const firstConnection = connection.connect();
+    const secondConnection = connection.connect();
+
+    expect(mocks.create).toHaveBeenCalledOnce();
+
+    resolveCreate(createSocketResult());
+
+    await Promise.all([firstConnection, secondConnection]);
+
+    expect(connection.getSocket()).toBe(mocks.socket);
+  });
+
+  it('publishes pairing code when a phone number is provided', async () => {
     await connection.connect('5215555555555');
 
-    // Assert
-    expect(mocks.socket.requestPairingCode).toHaveBeenCalledWith('5215555555555');
-    expect(mocks.emit).toHaveBeenCalledWith('pairingCode', { instanceId: 'instance-2', pairingCode: '123456' });
+    expect(mocks.publishPairingCode).toHaveBeenCalledWith(mocks.socket, '5215555555555');
+  });
+
+  it('does not publish pairing code without a phone number', async () => {
+    await connection.connect();
+
+    expect(mocks.publishPairingCode).not.toHaveBeenCalled();
   });
 
   it('throws when the socket has not been initialized', () => {
-    // Arrange
-    const connection = new BaileysConnection('instance-3', { emit: mocks.emit } as unknown as IConnectionEventBus);
-
-    // Act & Assert
     expect(() => connection.getSocket()).toThrow('Socket not initialized');
+  });
+
+  it('disconnects the socket', async () => {
+    await connection.connect();
+
+    await connection.disconnect();
+
+    expect(mocks.socket.end).toHaveBeenCalledOnce();
+
+    expect(() => connection.getSocket()).toThrow('Socket not initialized');
+  });
+
+  it('does nothing when disconnecting without an initialized socket', async () => {
+    await connection.disconnect();
+
+    expect(mocks.socket.end).not.toHaveBeenCalled();
+  });
+
+  it('resets connecting state when socket creation fails', async () => {
+    mocks.create.mockRejectedValueOnce(new Error('Connection failed'));
+
+    await expect(connection.connect()).rejects.toThrow('Connection failed');
+
+    mocks.create.mockResolvedValueOnce(createSocketResult());
+
+    await expect(connection.connect()).resolves.toBeUndefined();
+
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('resets connecting state when pairing code publication fails', async () => {
+    mocks.publishPairingCode.mockRejectedValueOnce(new Error('Pairing code failed'));
+
+    await expect(connection.connect('5215555555555')).rejects.toThrow('Pairing code failed');
+
+    // A subsequent attempt must be allowed.
+    mocks.publishPairingCode.mockResolvedValueOnce(undefined);
+
+    await expect(connection.connect('5215555555555')).resolves.toBeUndefined();
+
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows reconnection after disconnecting', async () => {
+    await connection.connect();
+
+    await connection.disconnect();
+
+    await connection.connect();
+
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(connection.getSocket()).toBe(mocks.socket);
+  });
+
+  it('allows only one connection attempt while pairing code is pending', async () => {
+    let resolvePairing!: () => void;
+
+    const pairingPromise = new Promise<void>((resolve) => {
+      resolvePairing = resolve;
+    });
+
+    mocks.publishPairingCode.mockReturnValueOnce(pairingPromise);
+
+    const firstConnection = connection.connect('5215555555555');
+
+    await vi.waitFor(() => {
+      expect(mocks.publishPairingCode).toHaveBeenCalledOnce();
+    });
+
+    const secondConnection = connection.connect();
+
+    expect(mocks.create).toHaveBeenCalledOnce();
+
+    resolvePairing();
+
+    await Promise.all([firstConnection, secondConnection]);
+
+    expect(mocks.create).toHaveBeenCalledOnce();
   });
 });

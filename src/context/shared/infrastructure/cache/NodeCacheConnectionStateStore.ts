@@ -21,18 +21,18 @@ export class NodeCacheConnectionStateStore implements IConnectionStateStore {
   }
 
   get(instanceId: string): Promise<ConnectionState | null> {
-    const result = this._cache.get(this.key(instanceId)) || null;
-    return Promise.resolve(result);
+    const result = this._cache.get(this.key(instanceId));
+    return Promise.resolve(result ?? null);
   }
 
-  async setQR(instanceId: string, qrBase64: string, qrText: string): Promise<void> {
+  async setQR(instanceId: string, qrCode: string, qrText: string): Promise<void> {
     const state = (await this.get(instanceId)) || {};
 
     const next: ConnectionState = {
       ...state,
       qr: {
-        base64: qrBase64,
-        text: qrText,
+        qrCode,
+        qrText,
       },
       status: 'qr',
     };

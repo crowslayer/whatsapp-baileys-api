@@ -10,7 +10,10 @@ describe('NotifyInstanceConnected', () => {
   it('updates and persists a found instance', async () => {
     // Arrange
     const instance = { connect: vi.fn() };
-    const repository = { findById: vi.fn().mockResolvedValue(instance), save: vi.fn().mockResolvedValue(undefined) } as unknown as IInstanceRepository;
+    const repository = {
+      findById: vi.fn().mockResolvedValue(instance),
+      update: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IInstanceRepository;
     const useCase = new NotifyInstanceConnected(repository);
 
     // Act
@@ -18,7 +21,7 @@ describe('NotifyInstanceConnected', () => {
 
     // Assert
     expect(instance.connect).toHaveBeenCalledWith('5215555555555');
-    expect(repository.save).toHaveBeenCalledWith(instance);
+    expect(repository.update).toHaveBeenCalledWith(instance);
   });
 
   it('rejects an unknown instance', async () => {

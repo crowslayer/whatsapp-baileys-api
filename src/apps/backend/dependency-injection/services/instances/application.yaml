@@ -27,7 +27,6 @@ services:
   application.instances.qr_code.searcher:
     class: 'context/modules/instances/application/qr-code/get/QRCodeSearcher'
     arguments:
-      - '@infrastructure.repository.mongo.instance_read_repository'
       - '@infrastructure.cache.nodecache_connection_store'
     public: true
 
@@ -57,10 +56,28 @@ services:
       - '@application.runtime.runtime_manager'
     public: true
 
+  application.instances.connect.notify_instance_connected:
+    class: 'context/modules/instances/application/connect/NotifyInstanceConnected'
+    arguments:
+      - '@infrastructure.repository.whatsapp_instance'
+    public: true
+
   application.instances.disconnect.instances_disconnect:
     class: 'context/modules/instances/application/disconnect/InstancesDisconnect'
     arguments:
       - '@application.runtime.runtime_manager'
+    public: true
+
+  instance.application.instances.disconnect.notify_instance_disconnect:
+    class: 'context/modules/instances/application/disconnect/NotifyInstanceDisconnected'
+    arguments:
+      - '@infrastructure.repository.whatsapp_instance'
+    public: true
+
+  instance.application.instances.pairing-code.save.pairing_code_store:
+    class: 'context/modules/instances/application/pairing-code/save/PairingCodeStore'
+    arguments:
+      - '@infrastructure.cache.nodecache_connection_store'
     public: true
 
   # =============================================
@@ -135,21 +152,36 @@ services:
   # =============================================
   # EventSubscribers
   # =============================================
-  application.subscriber.qr_code_generated:
-    class: 'context/modules/instances/application/qr-code/save/StoreQRCodeGenerated'
+  instance.application.events.subscriber.qr_code_generated:
+    class: 'context/modules/instances/application/events/subscribers/StoreQRCodeGeneratedSubscriber'
     arguments:
       - '@application.instances.qr_code.save.qrcode_persist'
     tags:
       - { name: 'subscriber' }
     public: true
 
-  application.events.subscribers.connection_event_subscriber:
-    class: 'context/modules/instances/application/events/subscribers/ConnectionEventsSubscriber'
+  instance.application.events.subscriber.instance_connected:
+    class: 'context/modules/instances/application/events/subscribers/InstanceConnectedSubscriber'
     arguments:
-      - '@shared.event_bus'
-      - '@infrastructure.repository.mongo.instance_read_repository'
-      - '@infrastructure.cache.nodecache_connection_store'
-      - '@shared.domain.event_bus'
+      - '@application.instances.connect.notify_instance_connected'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  instance.application.events.subscriber.instance_disconnected:
+    class: 'context/modules/instances/application/events/subscribers/InstanceDisconnectedSubscriber'
+    arguments:
+      - '@instance.application.instances.disconnect.notify_instance_disconnect'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  instance.application.events.subscriber.pairing_code_generated:
+    class: 'context/modules/instances/application/events/subscribers/PairingCodeGeneratedSubscriber'
+    arguments:
+      - '@instance.application.instances.pairing-code.save.pairing_code_store'
+    tags:
+      - { name: 'subscriber' }
     public: true
 
   # =============================================
@@ -172,12 +204,12 @@ services:
   application.runtime.whatsapp_runtime_factory:
     class: 'context/modules/instances/application/runtime/WhatsAppRuntimeFactory'
     arguments:
-      - '@infrastructure.repository.whatsapp_instance'
-      - '@application.chats.sincronizer'
-      - '@http.webhooks.webhook_service'
-      - '@shared.logger'
-      - '@infrastructure.cache.nodecache_connection_store'
-      - '@shared.event_bus'
+      # - '@infrastructure.repository.whatsapp_instance'
+      # - '@application.chats.sincronizer'
+      # - '@http.webhooks.webhook_service'
+      # - '@shared.logger'
+      # - '@infrastructure.cache.nodecache_connection_store'
+      # - '@shared.event_bus'
       - '@shared.domain.event_bus'
 
   # =============================================

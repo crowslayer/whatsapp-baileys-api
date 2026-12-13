@@ -9,7 +9,19 @@ describe('QRCodeSearcher', () => {
 
   it('returns ready data when a QR code exists and pending when state is absent', async () => {
     // Arrange
-    const store = { get: vi.fn().mockResolvedValueOnce({ status: 'connecting', qr: { base64: 'data:image/png;base64,abc', text: 'scan-me' } }).mockResolvedValueOnce(null) } as unknown as IConnectionStateStore;
+    const store = {
+      get: vi
+        .fn()
+        .mockResolvedValueOnce({
+          status: 'connecting',
+          qr: {
+            qrCode: 'data:image/png;base64,abc',
+            qrText: 'scan-me',
+          },
+        })
+        .mockResolvedValueOnce(null),
+    } as unknown as IConnectionStateStore;
+
     const searcher = new QRCodeSearcher(store);
 
     // Act
@@ -17,7 +29,25 @@ describe('QRCodeSearcher', () => {
     const pending = await searcher.execute('instance-2');
 
     // Assert
-    expect(ready).toMatchObject({ status: 'connecting', qrStatus: 'ready', qrText: 'scan-me' });
-    expect(pending).toMatchObject({ status: 'pending', qrStatus: 'pending', qrCode: null });
+    expect(ready).toMatchObject({
+      instanceId: 'instance-1',
+      status: 'connecting',
+      name: '',
+      qrCode: 'data:image/png;base64,abc',
+      qrText: 'scan-me',
+      qrStatus: 'ready',
+    });
+
+    expect(pending).toMatchObject({
+      instanceId: 'instance-2',
+      status: 'pending',
+      name: '',
+      qrCode: null,
+      qrText: null,
+      qrStatus: 'pending',
+    });
+
+    expect(store.get).toHaveBeenNthCalledWith(1, 'instance-1');
+    expect(store.get).toHaveBeenNthCalledWith(2, 'instance-2');
   });
 });

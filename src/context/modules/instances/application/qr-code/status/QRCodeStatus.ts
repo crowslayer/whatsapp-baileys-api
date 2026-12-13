@@ -16,8 +16,8 @@ export class QRCodeStatus {
     }
     const connectionState = await this.connectionStore.get(id);
 
-    const qrCode = connectionState?.qr?.base64 ?? null;
-    const qrText = connectionState?.qr?.text ?? null;
+    const qrCode = connectionState?.qr?.qrCode ?? null;
+    const qrText = connectionState?.qr?.qrText ?? null;
 
     let qrStatus: 'pending' | 'ready' | 'expired' = 'pending';
 

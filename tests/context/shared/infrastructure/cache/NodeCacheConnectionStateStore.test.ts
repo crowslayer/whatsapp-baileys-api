@@ -107,7 +107,7 @@ describe('NodeCacheConnectionStateStore', () => {
 
     expect(nodeCacheMock.set).toHaveBeenCalledWith(
       'wa:conn:instance-1',
-      { qr: { base64: 'base64-qr', text: 'qr-text' }, status: 'qr' },
+      { qr: { qrCode: 'base64-qr', qrText: 'qr-text' }, status: 'qr' },
       60
     );
   });
@@ -127,7 +127,7 @@ describe('NodeCacheConnectionStateStore', () => {
       {
         status: 'qr',
         pairingCode: '123456',
-        qr: { base64: 'base64-qr', text: 'qr-text' },
+        qr: { qrCode: 'base64-qr', qrText: 'qr-text' },
       },
       60
     );

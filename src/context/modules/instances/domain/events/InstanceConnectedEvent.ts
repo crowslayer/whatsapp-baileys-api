@@ -23,7 +23,7 @@ export class InstanceConnectedEvent extends Event<
   typeof InstanceConnectedEvent.EVENT_NAME,
   InstanceConnectedPayload
 > {
-  static readonly EVENT_NAME = 'instance.connected' as const;
+  static readonly EVENT_NAME = 'whatsapp.instance.connected' as const;
 
   readonly payload: Readonly<InstanceConnectedPayload>;
 

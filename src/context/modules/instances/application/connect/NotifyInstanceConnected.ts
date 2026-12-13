@@ -15,7 +15,7 @@ export class NotifyInstanceConnected {
 
       instance.connect(params.phoneNumber);
 
-      await this.repository.save(instance);
+      await this.repository.update(instance);
     } catch (error) {
       if (error instanceof DomainError) throw error;
 

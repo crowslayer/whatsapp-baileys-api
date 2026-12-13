@@ -19,7 +19,7 @@ describe('InstanceCreatedEvent', () => {
     const restored = InstanceCreatedEvent.fromPrimitives(event.toPrimitives());
 
     // Assert
-    expect(restored.eventName).toBe('instance.created');
+    expect(restored.eventName).toBe('whatsapp.instance.created');
     expect(restored.payload).toEqual(input.payload);
     expect(restored.aggregateId).toBe('instance-1');
   });

@@ -5,9 +5,9 @@ import { ConnectInstanceCommand } from '@modules/instances/application/connect/C
 export class InstancesConnect {
   constructor(private readonly manager: IRuntimeManager) {}
 
-  async execute(command: ConnectInstanceCommand): Promise<void> {
+  async execute(command: ConnectInstanceCommand): Promise<string | void> {
     if (command.usePairingCode && command.phoneNumber) {
-      await this.manager.start(command.instanceId, command.phoneNumber);
+      return this.manager.start(command.instanceId, command.phoneNumber);
     } else {
       await this.manager.start(command.instanceId);
     }

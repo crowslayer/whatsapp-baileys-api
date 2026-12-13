@@ -19,7 +19,7 @@ describe('PairingCodeGeneratedEvent', () => {
     const restored = PairingCodeGeneratedEvent.fromPrimitives(event.toPrimitives());
 
     // Assert
-    expect(event.eventName).toBe('pairingcode.generated');
+    expect(event.eventName).toBe('whatsapp.pairingcode.generated');
     expect(restored.payload).toEqual(input.payload);
     expect(Object.isFrozen(event.payload)).toBe(true);
   });

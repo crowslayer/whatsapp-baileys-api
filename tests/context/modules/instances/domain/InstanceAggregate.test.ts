@@ -47,7 +47,7 @@ describe('InstanceAggregate', () => {
     const instance = InstanceAggregate.create({ name: Name.create('Primary') });
 
     expect(instance.domainEvents).toHaveLength(1);
-    expect(instance.domainEvents[0].eventName).toBe('instance.created');
+    expect(instance.domainEvents[0].eventName).toBe('whatsapp.instance.created');
   });
 
   it('pulls and clears the domain events', () => {
@@ -147,7 +147,7 @@ describe('InstanceAggregate', () => {
     instance.connect('1234567890');
 
     expect(instance.domainEvents).toHaveLength(2);
-    expect(instance.domainEvents[1].eventName).toBe('instance.connected');
+    expect(instance.domainEvents[1].eventName).toBe('whatsapp.instance.connected');
   });
 
   it('does not connect twice when already connected', () => {
@@ -176,7 +176,7 @@ describe('InstanceAggregate', () => {
     instance.disconnect('manual');
 
     expect(instance.domainEvents).toHaveLength(3);
-    expect(instance.domainEvents[2].eventName).toBe('instance.disconnected');
+    expect(instance.domainEvents[2].eventName).toBe('whatsapp.instance.disconnected');
   });
 
   it('does not disconnect when the instance is not connected', () => {

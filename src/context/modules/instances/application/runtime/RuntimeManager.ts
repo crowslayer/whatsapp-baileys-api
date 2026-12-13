@@ -30,17 +30,20 @@ export class RuntimeManager implements IRuntimeManager {
     const instance = await this.getInstanceOrThrow(instanceId);
 
     const runtime = this.runtimeFactory.create(instance);
-
-    await runtime.start(phoneNumber);
-
-    this.logger.info({
-      instance: instanceId,
-      event: 'instance.initialize',
-    });
-
     this.registry.register(instanceId, runtime);
-
     this.attachLifecycle(instanceId, runtime);
+
+    try {
+      await runtime.start(phoneNumber);
+
+      this.logger.info({
+        instance: instanceId,
+        event: 'instance.initialize',
+      });
+    } catch (error) {
+      this.registry.remove(instanceId);
+      throw error;
+    }
   }
 
   // ===============================

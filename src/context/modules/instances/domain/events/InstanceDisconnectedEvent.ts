@@ -2,7 +2,8 @@ import { Event, IEventMetadata, SerializedEvent } from '@shared/domain/event/Eve
 
 export type InstanceDisconnectedPayload = {
   instanceId: string;
-  name: string;
+  name?: string;
+  type?: string;
   reason?: string;
   status?: string;
   lastConnectedAt?: string;
@@ -22,7 +23,7 @@ export class InstanceDisconnectedEvent extends Event<
   typeof InstanceDisconnectedEvent.EVENT_NAME,
   InstanceDisconnectedPayload
 > {
-  static readonly EVENT_NAME = 'instance.disconnected' as const;
+  static readonly EVENT_NAME = 'whatsapp.instance.disconnected' as const;
 
   public readonly eventName = InstanceDisconnectedEvent.EVENT_NAME;
 
