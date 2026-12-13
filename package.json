@@ -23,7 +23,7 @@
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist",
     "validate": "pnpm run type-check && pnpm run lint && pnpm run format:check",
-    "build:di": "copyfiles -u 1 \"src/**/*.{json,yaml,html,png}\" dist/",
+    "build:di": "copyfiles -u 1 \"src/**/*.{json,yaml,html,png,ejs}\" dist/",
     "seed:flows": "tsx watch ./scripts/seed_flows.ts",
     "test": "vitest run",
     "test:unit": "vitest run --exclude tests/integration",
