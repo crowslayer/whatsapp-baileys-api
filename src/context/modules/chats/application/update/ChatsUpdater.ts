@@ -1,29 +1,41 @@
 import { UpdateChatsCommand } from '@modules/chats/application/update/UpdateChatsCommand';
-import { ChatId } from '@modules/chats/domain/ChatId';
 import { IChatRepository } from '@modules/chats/domain/IChatRepository';
 import { InstanceId } from '@modules/instances/domain/InstanceId';
 
 export class ChatsUpdater {
-  constructor(private readonly _chatRepository: IChatRepository) {}
+  private readonly _chunkSize = 500;
+
+  constructor(private readonly repository: IChatRepository) {}
 
   async execute(command: UpdateChatsCommand): Promise<void> {
-    for (const update of command.updates) {
-      const existing = await this._chatRepository.findById(
-        ChatId.fromString(update.chatId),
-        InstanceId.fromString(command.instanceId)
-      );
-      if (!existing) continue;
+    if (command.updates.length === 0) return;
 
-      existing.updateFromBaileys({
-        ...(update.unreadCount !== undefined && { unreadCount: update.unreadCount }),
-        ...(update.lastMessageTimestamp !== undefined && {
-          lastMessageTimestamp: update.lastMessageTimestamp,
-        }),
-        ...(update.isArchived !== undefined && { isArchived: update.isArchived }),
-        ...(update.isMuted !== undefined && { isMuted: update.isMuted }),
-      });
+    const instanceId = InstanceId.fromString(command.instanceId);
 
-      await this._chatRepository.update(existing);
+    for (let i = 0; i < command.updates.length; i += this._chunkSize) {
+      const chunk = command.updates.slice(i, i + this._chunkSize);
+      const chatIds = chunk.map((update) => update.chatId);
+      const existingChats = await this.repository.findManyByIds(instanceId, chatIds);
+
+      const updatesMap = new Map(chunk.map((update) => [update.chatId, update]));
+
+      for (const chat of existingChats) {
+        const update = updatesMap.get(chat.chatId.value);
+        if (!update) continue;
+
+        chat.update({
+          ...(update.unreadCount !== undefined && { unreadCount: update.unreadCount }),
+          ...(update.lastMessageTimestamp !== undefined && {
+            lastMessageTimestamp: update.lastMessageTimestamp,
+          }),
+          ...(update.isArchived !== undefined && { isArchived: update.isArchived }),
+          ...(update.isMuted !== undefined && { isMuted: update.isMuted }),
+        });
+      }
+
+      if (existingChats.length === 0) continue;
+
+      await this.repository.updateMany(existingChats);
     }
   }
 }

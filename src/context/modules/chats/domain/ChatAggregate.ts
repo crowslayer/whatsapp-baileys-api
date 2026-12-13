@@ -146,7 +146,7 @@ export class ChatAggregate {
     return this._type.isIndividual();
   }
 
-  updateFromBaileys(props: Partial<Omit<IChatProps, 'chatId' | 'instanceId'>>): void {
+  update(props: Partial<Omit<IChatProps, 'chatId' | 'instanceId'>>): void {
     if (props.name !== undefined) this._name = props.name;
     if (props.unreadCount !== undefined) this._unreadCount = props.unreadCount;
     if (props.lastMessageTimestamp !== undefined)

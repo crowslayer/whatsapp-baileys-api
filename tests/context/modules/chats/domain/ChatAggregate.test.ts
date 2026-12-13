@@ -53,7 +53,7 @@ describe('ChatAggregate', () => {
     const previousUpdatedAt = chat.updatedAt.value.getTime();
 
     // Act
-    chat.updateFromBaileys({ name: 'Updated', unreadCount: 3, isMuted: true });
+    chat.update({ name: 'Updated', unreadCount: 3, isMuted: true });
 
     // Assert
     expect(chat.name).toBe('Updated');

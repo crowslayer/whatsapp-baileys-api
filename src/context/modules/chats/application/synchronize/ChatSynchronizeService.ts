@@ -93,7 +93,7 @@ export class ChatSynchronizeService implements IChatSynchronizer {
     // por el siguiente chats.upsert.
     if (!existing) return;
 
-    existing.updateFromBaileys({
+    existing.update({
       ...(update.unreadCount !== undefined && { unreadCount: update.unreadCount }),
       ...(update.lastMessageTimestamp !== undefined && {
         lastMessageTimestamp: update.lastMessageTimestamp,

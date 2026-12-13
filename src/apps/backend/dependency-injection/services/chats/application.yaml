@@ -5,16 +5,36 @@ services:
   application.chats.sincronizer:
     class: 'context/modules/chats/application/synchronize/ChatSynchronizeService'
     arguments:
-      - '@infrastructure.repository.mongo.chat_repository'
+      - '@chat.infrastructure.repository.mongo.chat_repository'
       - '@shared.logger'
     public: true
 
+  # =============================================
+  # UseCase
+  # =============================================
   application.chats.list.chats_finder:
     class: 'context/modules/chats/application/list/ChatsFinder'
     arguments:
-      - '@infrastructure.repository.mongo.chat_read_repository'
+      - '@chat.infrastructure.repository.mongo.chat_read_repository'
     public: true
 
+  chat.application.upsert.chats_upsert:
+    class: 'context/modules/chats/application/upsert/ChatsUpsert'
+    arguments:
+      - '@chat.infrastructure.repository.mongo.chat_repository'
+    public: true
+
+  chat.application.delete.chats_eraser:
+    class: 'context/modules/chats/application/delete/ChatsEraser'
+    arguments:
+      - '@chat.infrastructure.repository.mongo.chat_repository'
+    public: true
+
+  chat.application.update.chats_updater:
+    class: 'context/modules/chats/application/update/ChatsUpdater'
+    arguments:
+      - '@chat.infrastructure.repository.mongo.chat_repository'
+    public: true
   # =============================================
   # QuerHandler
   # =============================================
@@ -24,4 +44,41 @@ services:
       - '@application.chats.list.chats_finder'
     tags:
       - { name: 'queryHandler' }
+    public: true
+
+  # =============================================
+  # CommandHandler
+  # =============================================
+  chat.application.delete.delete_chats_command_handler:
+    class: 'context/modules/chats/application/delete/DeleteChatsCommandHandler'
+    arguments:
+      - '@chat.application.delete.chats_eraser'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  chat.application.update.update_chats_command_handler:
+    class: 'context/modules/chats/application/update/UpdateChatsCommandHandler'
+    arguments:
+      - '@chat.application.update.chats_updater'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  chat.application.upsert.upsert_chats_command_handler:
+    class: 'context/modules/chats/application/upsert/UpsertChatsCommandHandler'
+    arguments:
+      - '@chat.application.upsert.chats_upsert'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+  # =============================================
+  # EventSubscribers
+  # =============================================
+  chat.application.events.subscriber.persist_chats_on_upsert:
+    class: 'context/modules/chats/application/events/subscribers/PersistChatsOnUpsertSubscriber'
+    arguments:
+      - '@chat.application.upsert.chats_upsert'
+    tags:
+      - { name: 'subscriber' }
     public: true

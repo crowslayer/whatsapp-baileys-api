@@ -46,6 +46,28 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
     }
   }
 
+  async updateMany(chats: ChatAggregate[]): Promise<void> {
+    if (chats.length === 0) return;
+
+    try {
+      const ops = chats.map((chat) => ({
+        updateOne: {
+          filter: {
+            chatId: chat.chatId,
+            instanceId: chat.instanceId,
+          },
+          update: {
+            $set: this.toDocument(chat),
+          },
+        },
+      }));
+
+      await ChatModel.bulkWrite(ops, { ordered: false });
+    } catch (error) {
+      throw this.translateError(error);
+    }
+  }
+
   async upsert(chat: ChatAggregate): Promise<void> {
     try {
       await ChatModel.updateOne(
@@ -90,6 +112,18 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
     }
   }
 
+  async deleteMany(instanceId: string, chatIds: string[]): Promise<void> {
+    if (chatIds.length === 0) return;
+    try {
+      await ChatModel.deleteMany({
+        chatId: { $in: chatIds },
+        instanceId,
+      });
+    } catch (error) {
+      throw this.translateError(error);
+    }
+  }
+
   // ─── Read ─────────────────────────────────────────────────────────────────
 
   async findById(chatId: ChatId, instanceId: InstanceId): Promise<ChatAggregate> {
@@ -104,6 +138,20 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
     }
   }
 
+  async findManyByIds(instanceId: InstanceId, chatIds: string[]): Promise<ChatAggregate[]> {
+    if (chatIds.length === 0) return [];
+
+    try {
+      const docs = await ChatModel.find({
+        chatId: { $in: chatIds },
+        instanceId: instanceId.value,
+      });
+
+      return docs.map((doc) => this.toAggregate(doc));
+    } catch (error) {
+      throw this.translateError(error);
+    }
+  }
   // ─── Mappers ──────────────────────────────────────────────────────────────
 
   private toDocument(chat: ChatAggregate): Record<string, unknown> {

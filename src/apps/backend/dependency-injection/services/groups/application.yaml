@@ -26,7 +26,7 @@ services:
   application.groups.list.groups_finder:
     class: 'context/modules/groups/application/list/GroupsFinder'
     arguments:
-      - '@infrastructure.repository.mongo.chat_read_repository'
+      - '@chat.infrastructure.repository.mongo.chat_read_repository'
       - '@application.runtime.runtime_manager'
       - '@application.chats.sincronizer'
     public: true
