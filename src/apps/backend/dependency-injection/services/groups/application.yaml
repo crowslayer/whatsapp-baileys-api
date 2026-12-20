@@ -31,6 +31,12 @@ services:
       - '@application.chats.sincronizer'
     public: true
 
+  groups.application.upsert.groups_upserter:
+    class: 'context/modules/groups/application/upsert/GroupsUpserter'
+    arguments:
+      - '@group.infrastructure.repository.group_repository'
+    public: true
+
   # =============================================
   # CommandHandlers
   # =============================================
@@ -67,4 +73,15 @@ services:
       - '@application.groups.list.groups_finder'
     tags:
       - { name: 'queryHandler' }
+    public: true
+
+  # =============================================
+  # Subscriber
+  # =============================================
+  group.application.events.subscriber.:
+    class: 'context/modules/groups/application/events/subscribers/PersistGroupsOnUpsertSubscriber'
+    arguments:
+      - '@application.groups.list.groups_finder'
+    tags:
+      - { name: 'subscriber' }
     public: true

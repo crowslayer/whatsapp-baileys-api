@@ -13,6 +13,7 @@ import { WhatsAppContactsUpsertedEvent } from '@modules/contacts/domain/events/W
 import { WhatsAppGroupParticipantsUpdateEvent } from '@modules/groups/domain/events/WhatsAppGroupParticipantsUpdateEvent';
 import { WhatsAppGroupUpdateEvent } from '@modules/groups/domain/events/WhatsAppGroupUpdateEvent';
 import { WhatsAppGroupUpsertEvent } from '@modules/groups/domain/events/WhatsAppGroupUpsertEvent';
+import { IGroupUpdate } from '@modules/groups/domain/IGroup';
 import { IGroupDetails } from '@modules/groups/domain/IGroupService';
 import { WhatsAppCallReceivedEvent } from '@modules/instances/domain/events/WhatsAppCallReceivedEvent';
 import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
@@ -207,35 +208,52 @@ export class BaileysEventRouter {
       }
 
       if (events['groups.update']) {
-        const groups = events['groups.update'].map((group) => {
-          const participants = group.participants
-            ? group.participants.map((participant) => ({
-                id: participant.id,
-                isAdmin: participant.admin === 'admin',
-                isSuperAdmin: participant.admin === 'superadmin',
-              }))
-            : undefined;
+        const groups: IGroupUpdate[] = events['groups.update']
+          .filter(
+            (group): group is typeof group & { id: string } =>
+              typeof group.id === 'string' && group.id.length > 0
+          )
+          .map((group) => {
+            const participants = group.participants?.map((participant) => ({
+              id: participant.id,
+              isAdmin: participant.admin === 'admin',
+              isSuperAdmin: participant.admin === 'superadmin',
+            }));
 
-          return {
-            id: group.id,
-            subject: group.subject,
-            description: group.desc,
-            ownerId: group.owner,
-            participants,
-            creationDate: group.creation ? new Date(group.creation * 1000) : undefined,
-            participantCount: participants ? participants.length : undefined,
-            inviteCode: group.inviteCode,
-          };
-        });
+            return {
+              id: group.id,
+              ...(group.subject !== undefined && {
+                subject: group.subject,
+              }),
+              ...(group.desc !== undefined && {
+                description: group.desc,
+              }),
+              ...(group.owner !== undefined && {
+                ownerId: group.owner,
+              }),
+              ...(group.creation !== undefined && {
+                creationDate: new Date(group.creation * 1000),
+              }),
+              ...(group.inviteCode !== undefined && {
+                inviteCode: group.inviteCode,
+              }),
+              ...(participants !== undefined && {
+                participants,
+                participantCount: participants.length,
+              }),
+            };
+          });
 
-        const event = WhatsAppGroupUpdateEvent.create({
-          aggregateId: this.instance.instanceId,
-          eventId: EventId.create().value,
-          occurredOn: new Date(),
-          payload: { updates: groups },
-        });
+        if (groups.length > 0) {
+          const event = WhatsAppGroupUpdateEvent.create({
+            aggregateId: this.instance.instanceId,
+            eventId: EventId.create().value,
+            occurredOn: new Date(),
+            payload: { updates: groups },
+          });
 
-        this.eventBus.publish([event]);
+          this.eventBus.publish([event]);
+        }
       }
 
       if (events['group-participants.update']) {

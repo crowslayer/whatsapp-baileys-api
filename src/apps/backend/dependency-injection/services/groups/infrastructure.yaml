@@ -1,5 +1,13 @@
 services:
   # =============================================
+  # Persistence Repositories
+  # =============================================
+
+  group.infrastructure.repository.group_repository:
+    class: 'context/modules/groups/infrastructure/persistence/mongo/MongoGroupRepository'
+    public: true
+
+  # =============================================
   # Controllers
   # =============================================
   http.controller.groups.create_group:

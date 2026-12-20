@@ -204,12 +204,6 @@ services:
   application.runtime.whatsapp_runtime_factory:
     class: 'context/modules/instances/application/runtime/WhatsAppRuntimeFactory'
     arguments:
-      # - '@infrastructure.repository.whatsapp_instance'
-      # - '@application.chats.sincronizer'
-      # - '@http.webhooks.webhook_service'
-      # - '@shared.logger'
-      # - '@infrastructure.cache.nodecache_connection_store'
-      # - '@shared.event_bus'
       - '@shared.domain.event_bus'
 
   # =============================================
