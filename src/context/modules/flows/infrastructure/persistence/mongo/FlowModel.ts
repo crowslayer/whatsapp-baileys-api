@@ -106,7 +106,7 @@ const FlowSchema = new Schema<IFlowDocument>(
 
     triggers: { type: [TriggerSchema], default: [] },
   },
-  { timestamps: true }
+  { timestamps: true, collection: 'flow_definitions' }
 );
 
 // FlowSchema.index({ instanceId: 1 });

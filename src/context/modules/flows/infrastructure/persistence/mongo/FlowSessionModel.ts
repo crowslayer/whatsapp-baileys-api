@@ -16,7 +16,7 @@ const FlowSessionSchema = new Schema<IFlowSessionDocument>(
     currentNodeId: { type: String, default: undefined },
     variables: { type: Schema.Types.Mixed, default: {} },
   },
-  { timestamps: true }
+  { timestamps: true, collection: 'flow_sessions' }
 );
 
 export const FlowSessionModel = model<IFlowSessionDocument>('FlowSession', FlowSessionSchema);
