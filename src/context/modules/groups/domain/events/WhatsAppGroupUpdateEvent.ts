@@ -1,9 +1,9 @@
 import { Event, IEventMetadata, SerializedEvent } from '@shared/domain/event/Event';
 
-import { IGroupDetails } from '@modules/groups/domain/IGroupService';
+import { IGroupUpdate } from '@modules/groups/domain/IGroup';
 
 type GroupUpdatePayload = {
-  updates: Partial<IGroupDetails>[];
+  updates: IGroupUpdate[];
 };
 
 type GroupEventPrimitives = SerializedEvent<

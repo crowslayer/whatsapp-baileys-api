@@ -37,6 +37,12 @@ services:
       - '@group.infrastructure.repository.group_repository'
     public: true
 
+  groups.application.update.groups_updater:
+    class: 'context/modules/groups/application/update/GroupsUpdater'
+    arguments:
+      - '@group.infrastructure.repository.group_repository'
+    public: true
+
   # =============================================
   # CommandHandlers
   # =============================================
@@ -60,6 +66,22 @@ services:
     class: 'context/modules/groups/application/participants/remove/RemoveParticipantsGroupCommandHandler'
     arguments:
       - '@application.groups.participants.participants_remover'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  group.application.update.upsert_groups_command_hanlder:
+    class: 'context/modules/groups/application/upsert/UpsertGroupsCommandHandler'
+    arguments:
+      - '@groups.application.upsert.groups_upserter'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  group.application.update.update_groups_command_hanlder:
+    class: 'context/modules/groups/application/update/UpdateGroupsCommandHandler'
+    arguments:
+      - '@groups.application.update.groups_updater'
     tags:
       - { name: 'commandHandler' }
     public: true
