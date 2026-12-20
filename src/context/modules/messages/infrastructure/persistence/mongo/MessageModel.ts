@@ -589,7 +589,7 @@ const MessageSchema = new Schema<IMessageDocument>(
   },
   {
     timestamps: true,
-    collection: 'messages',
+    collection: 'whatsapp_messages',
   }
 );
 

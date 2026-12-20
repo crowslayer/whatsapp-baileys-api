@@ -34,7 +34,7 @@ const ChatSchema = new Schema<IChatDocument>(
   },
   {
     timestamps: true,
-    collection: 'chats',
+    collection: 'whastsapp_chats',
   }
 );
 
@@ -44,4 +44,4 @@ ChatSchema.index({ chatId: 1, instanceId: 1 }, { unique: true });
 // For listing chats sorted by most recent activity
 ChatSchema.index({ instanceId: 1, lastMessageTimestamp: -1 });
 
-export const ChatModel = mongoose.model<IChatDocument>('Chat', ChatSchema);
+export const WhatsAppChatModel = mongoose.model<IChatDocument>('WhatsAppChat', ChatSchema);

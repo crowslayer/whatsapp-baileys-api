@@ -6,9 +6,9 @@ import { ChatNotFoundError } from '@modules/chats/domain/ChatNotFoundError';
 import { ChatType } from '@modules/chats/domain/ChatType';
 import { IChatRepository } from '@modules/chats/domain/IChatRepository';
 import {
-  ChatModel,
   IChatDocument,
-} from '@modules/chats/infrastructure/persistence/mongo/ChatModel';
+  WhatsAppChatModel,
+} from '@modules/chats/infrastructure/persistence/mongo/WhatsAppChatModel';
 import { InstanceId } from '@modules/instances/domain/InstanceId';
 import { CreatedAt } from '@modules/shared/domain/CreatedAt';
 import { UpdatedAt } from '@modules/shared/domain/UpdatedAt';
@@ -18,7 +18,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async save(chat: ChatAggregate): Promise<void> {
     try {
-      await new ChatModel(this.toDocument(chat)).save();
+      await new WhatsAppChatModel(this.toDocument(chat)).save();
     } catch (error) {
       throw this.translateError(error);
     }
@@ -26,7 +26,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async saveMany(chats: ChatAggregate[]): Promise<void> {
     try {
-      await ChatModel.insertMany(
+      await WhatsAppChatModel.insertMany(
         chats.map((c) => this.toDocument(c)),
         { ordered: false }
       );
@@ -37,7 +37,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async update(chat: ChatAggregate): Promise<void> {
     try {
-      await ChatModel.updateOne(
+      await WhatsAppChatModel.updateOne(
         { chatId: chat.chatId, instanceId: chat.instanceId },
         { $set: this.toDocument(chat) }
       );
@@ -62,7 +62,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
         },
       }));
 
-      await ChatModel.bulkWrite(ops, { ordered: false });
+      await WhatsAppChatModel.bulkWrite(ops, { ordered: false });
     } catch (error) {
       throw this.translateError(error);
     }
@@ -70,7 +70,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async upsert(chat: ChatAggregate): Promise<void> {
     try {
-      await ChatModel.updateOne(
+      await WhatsAppChatModel.updateOne(
         { chatId: chat.chatId, instanceId: chat.instanceId },
         { $set: this.toDocument(chat) },
         { upsert: true }
@@ -90,7 +90,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
           upsert: true,
         },
       }));
-      await ChatModel.bulkWrite(ops, { ordered: false });
+      await WhatsAppChatModel.bulkWrite(ops, { ordered: false });
     } catch (error) {
       throw this.translateError(error);
     }
@@ -98,7 +98,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async delete(chatId: ChatId, instanceId: InstanceId): Promise<void> {
     try {
-      await ChatModel.deleteOne({ chatId: chatId.value, instanceId: instanceId.value });
+      await WhatsAppChatModel.deleteOne({ chatId: chatId.value, instanceId: instanceId.value });
     } catch (error) {
       throw this.translateError(error);
     }
@@ -106,7 +106,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async deleteByInstance(instanceId: InstanceId): Promise<void> {
     try {
-      await ChatModel.deleteMany({ instanceId: instanceId.value });
+      await WhatsAppChatModel.deleteMany({ instanceId: instanceId.value });
     } catch (error) {
       throw this.translateError(error);
     }
@@ -115,7 +115,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
   async deleteMany(instanceId: InstanceId, chatIds: string[]): Promise<void> {
     if (chatIds.length === 0) return;
     try {
-      await ChatModel.deleteMany({
+      await WhatsAppChatModel.deleteMany({
         chatId: { $in: chatIds },
         instanceId,
       });
@@ -128,7 +128,10 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
 
   async findById(chatId: ChatId, instanceId: InstanceId): Promise<ChatAggregate> {
     try {
-      const doc = await ChatModel.findOne({ chatId: chatId.value, instanceId: instanceId.value });
+      const doc = await WhatsAppChatModel.findOne({
+        chatId: chatId.value,
+        instanceId: instanceId.value,
+      });
       if (!doc) {
         throw new ChatNotFoundError('Chat not found');
       }
@@ -142,7 +145,7 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
     if (chatIds.length === 0) return [];
 
     try {
-      const docs = await ChatModel.find({
+      const docs = await WhatsAppChatModel.find({
         chatId: { $in: chatIds },
         instanceId: instanceId.value,
       });

@@ -2,14 +2,14 @@ import { MongoRepository } from '@shared/infrastructure/persistence/mongo/MongoR
 
 import { ChatReadModel } from '@modules/chats/domain/IChatReadRepository';
 import {
-  ChatModel,
   IChatDocument,
-} from '@modules/chats/infrastructure/persistence/mongo/ChatModel';
+  WhatsAppChatModel,
+} from '@modules/chats/infrastructure/persistence/mongo/WhatsAppChatModel';
 
 export class MongoChatReadRepository extends MongoRepository {
   async findById(chatId: string, instanceId: string): Promise<ChatReadModel | null> {
     try {
-      const doc = await ChatModel.findOne({ chatId, instanceId });
+      const doc = await WhatsAppChatModel.findOne({ chatId, instanceId });
       return doc ? this.toReadModel(doc) : null;
     } catch (error) {
       throw this.translateError(error);
@@ -18,7 +18,7 @@ export class MongoChatReadRepository extends MongoRepository {
 
   async findByInstance(instanceId: string): Promise<ChatReadModel[]> {
     try {
-      const docs = await ChatModel.find({ instanceId }).sort({ lastMessageTimestamp: -1 });
+      const docs = await WhatsAppChatModel.find({ instanceId }).sort({ lastMessageTimestamp: -1 });
       return docs.map((d) => this.toReadModel(d));
     } catch (error) {
       throw this.translateError(error);
@@ -27,7 +27,7 @@ export class MongoChatReadRepository extends MongoRepository {
 
   async findChatsByInstance(instanceId: string): Promise<ChatReadModel[]> {
     try {
-      const docs = await ChatModel.find({ instanceId, type: 'chat' }).sort({
+      const docs = await WhatsAppChatModel.find({ instanceId, type: 'chat' }).sort({
         lastMessageTimestamp: -1,
       });
       return docs.map((d) => this.toReadModel(d));
@@ -38,7 +38,7 @@ export class MongoChatReadRepository extends MongoRepository {
 
   async findGroupsByInstance(instanceId: string): Promise<ChatReadModel[]> {
     try {
-      const docs = await ChatModel.find({ instanceId, type: 'group' }).sort({
+      const docs = await WhatsAppChatModel.find({ instanceId, type: 'group' }).sort({
         lastMessageTimestamp: -1,
       });
       return docs.map((d) => this.toReadModel(d));
@@ -49,7 +49,7 @@ export class MongoChatReadRepository extends MongoRepository {
 
   async exists(chatId: string, instanceId: string): Promise<boolean> {
     try {
-      const count = await ChatModel.countDocuments({ chatId, instanceId });
+      const count = await WhatsAppChatModel.countDocuments({ chatId, instanceId });
       return count > 0;
     } catch (error) {
       throw this.translateError(error);
@@ -58,7 +58,7 @@ export class MongoChatReadRepository extends MongoRepository {
 
   async countByInstance(instanceId: string): Promise<number> {
     try {
-      return await ChatModel.countDocuments({ instanceId });
+      return await WhatsAppChatModel.countDocuments({ instanceId });
     } catch (error) {
       throw this.translateError(error);
     }
