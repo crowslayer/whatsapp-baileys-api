@@ -96,13 +96,23 @@ export class BaileysEventRouter {
       }
 
       if (events['chats.update']) {
-        const updates = events['chats.update'].map((u) => ({
-          chatId: String(u.id),
-          instanceId: this.instance.instanceId,
-          ...(u.unreadCount !== undefined && { unreadCount: u.unreadCount ?? 0 }),
-          ...(u.archived !== undefined && { isArchived: u.archived ?? false }),
-          ...(u.muteEndTime !== undefined && { isMuted: Number(u.muteEndTime) > 0 }),
-        }));
+        const updates = events['chats.update']
+          .filter((u) => u.id)
+          .map((u) => {
+            const muteEndTime = Number(u.muteEndTime?.toString() ?? 0);
+
+            return {
+              chatId: String(u.id),
+              instanceId: this.instance.instanceId,
+              ...(u.unreadCount !== undefined &&
+                u.unreadCount !== null && { unreadCount: u.unreadCount }),
+              ...(u.archived !== undefined && { isArchived: u.archived ?? false }),
+              ...(u.muteEndTime !== undefined && { isMuted: muteEndTime > Date.now() / 1000 }),
+              ...(u.lastMessageRecvTimestamp != null && {
+                lastMessageTimestamp: new Date(Number(u.lastMessageRecvTimestamp) * 1000),
+              }),
+            };
+          });
 
         if (updates.length > 0) {
           this.eventBus.publish([
@@ -325,7 +335,9 @@ export class BaileysEventRouter {
       unreadCount: chat.unreadCount ?? 0,
       isArchived: chat.archived ?? false,
       isMuted: !!chat.muteEndTime,
-      lastMessageTimestamp: new Date(Number(chat.lastMsgTimestamp)),
+      lastMessageTimestamp: chat.lastMessageRecvTimestamp
+        ? new Date(chat.lastMessageRecvTimestamp * 1000)
+        : undefined,
       participantCount: chat.participant ? chat.participant.length : undefined,
       description: chat.description || undefined,
     };

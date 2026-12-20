@@ -1,11 +1,11 @@
 import { Command } from '@shared/domain/command/Command';
 
-import { IChat } from '@modules/chats/domain/IChat';
+import { IChatStateUpdate } from '@modules/chats/application/update/ChatsUpdater';
 
 export class UpdateChatsCommand extends Command<void> {
   constructor(
     public readonly instanceId: string,
-    public readonly updates: Array<Partial<IChat> & { chatId: string }>
+    public readonly updates: Readonly<Array<IChatStateUpdate>>
   ) {
     super();
   }

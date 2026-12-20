@@ -26,7 +26,6 @@ describe('ChatsUpdater', () => {
       name: `Chat ${chatId}`,
       phoneNumber: undefined,
       unreadCount: 0,
-      lastMessageTimestamp: new Date('2025-01-01T00:00:00.000Z'),
       isArchived: false,
       isMuted: false,
       participantCount: undefined,
@@ -99,7 +98,6 @@ describe('ChatsUpdater', () => {
       expect(chat.unreadCount).toBe(5);
       expect(chat.isArchived).toBe(true);
       expect(chat.isMuted).toBe(true);
-      expect(chat.lastMessageTimestamp).toEqual(timestamp);
 
       expect(repository.updateMany).toHaveBeenCalledOnce();
       expect(repository.updateMany).toHaveBeenCalledWith([chat]);

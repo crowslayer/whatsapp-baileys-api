@@ -82,3 +82,11 @@ services:
     tags:
       - { name: 'subscriber' }
     public: true
+
+  chat.application.events.subscriber.persist_chats_on_update:
+    class: 'context/modules/chats/application/events/subscribers/PersistChatsOnUpdateSubscriber'
+    arguments:
+      - '@chat.application.update.chats_updater'
+    tags:
+      - { name: 'subscriber' }
+    public: true

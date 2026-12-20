@@ -3,9 +3,10 @@ import { Event, IEventMetadata, SerializedEvent } from '@shared/domain/event/Eve
 type ChatsUpdatedPayload = {
   instanceId: string;
   chatId: string;
-  unreadCount: number;
-  isArchived: boolean;
-  isMuted: boolean;
+  unreadCount?: number;
+  isArchived?: boolean;
+  isMuted?: boolean;
+  lastMessageTimestamp?: Date;
 };
 
 type ChatEventPrimitives = SerializedEvent<
@@ -14,16 +15,16 @@ type ChatEventPrimitives = SerializedEvent<
 >;
 
 type CreateProps = IEventMetadata & {
-  payload: Partial<ChatsUpdatedPayload>[];
+  payload: ChatsUpdatedPayload[];
 };
 
 export class WhatsAppChatsUpdatedEvent extends Event<
   typeof WhatsAppChatsUpdatedEvent.EVENT_NAME,
-  Partial<ChatsUpdatedPayload>[]
+  ChatsUpdatedPayload[]
 > {
   static readonly EVENT_NAME = 'whatsapp.chats.updated' as const;
 
-  readonly payload: Readonly<Partial<ChatsUpdatedPayload>[]>;
+  readonly payload: Readonly<ChatsUpdatedPayload[]>;
 
   readonly eventName = WhatsAppChatsUpdatedEvent.EVENT_NAME;
 

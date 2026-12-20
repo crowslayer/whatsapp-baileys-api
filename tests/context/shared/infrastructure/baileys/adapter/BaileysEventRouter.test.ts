@@ -206,13 +206,15 @@ describe('BaileysEventRouter', () => {
     });
 
     it('publishes chat update events', async () => {
+      const futureMuteEndTime = Math.floor(Date.now() / 1000) + 3600;
+
       await dispatch?.({
         'chats.update': [
           {
             id: '1@s.whatsapp.net',
             unreadCount: 3,
             archived: true,
-            muteEndTime: 1700000000,
+            muteEndTime: futureMuteEndTime,
           },
         ],
       } as never);
@@ -232,6 +234,26 @@ describe('BaileysEventRouter', () => {
             isMuted: true,
           },
         ],
+      });
+    });
+
+    it('publishes isMuted false when muteEndTime has expired', async () => {
+      const expiredMuteEndTime = Math.floor(Date.now() / 1000) - 3600;
+
+      await dispatch?.({
+        'chats.update': [
+          {
+            id: '1@s.whatsapp.net',
+            muteEndTime: expiredMuteEndTime,
+          },
+        ],
+      } as never);
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event.payload[0]).toMatchObject({
+        chatId: '1@s.whatsapp.net',
+        isMuted: false,
       });
     });
 
