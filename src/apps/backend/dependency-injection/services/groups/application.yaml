@@ -100,10 +100,18 @@ services:
   # =============================================
   # Subscriber
   # =============================================
-  group.application.events.subscriber.:
+  group.application.events.subscriber.persist_groups_on_upsert:
     class: 'context/modules/groups/application/events/subscribers/PersistGroupsOnUpsertSubscriber'
     arguments:
-      - '@application.groups.list.groups_finder'
+      - '@groups.application.upsert.groups_upserter'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  group.application.events.subscriber.persist_group_on_update:
+    class: 'context/modules/groups/application/events/subscribers/PersistGroupsOnUpdateSubscriber'
+    arguments:
+      - '@groups.application.update.groups_updater'
     tags:
       - { name: 'subscriber' }
     public: true
