@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MongoChatRepository } from '@modules/chats/infrastructure/persistence/mongo/MongoChatRepository';
 import { ChatModel } from '@modules/chats/infrastructure/persistence/mongo/ChatModel';
+import { MongoChatRepository } from '@modules/chats/infrastructure/persistence/mongo/MongoChatRepository';
+import { InstanceId } from '@modules/instances/domain/InstanceId';
+
+const VALID_UUID = '018f6c2a-1b2c-7def-89ab-0123456789ab';
 
 describe('MongoChatRepository', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -21,13 +24,16 @@ describe('MongoChatRepository', () => {
 
   it('deletes all chats for an instance', async () => {
     // Arrange
-    const deleteMany = vi.spyOn(ChatModel, 'deleteMany').mockResolvedValue({ deletedCount: 2 } as never);
+    const deleteMany = vi
+      .spyOn(ChatModel, 'deleteMany')
+      .mockResolvedValue({ deletedCount: 2 } as never);
     const repository = new MongoChatRepository();
+    const instanceId = InstanceId.fromString(VALID_UUID);
 
     // Act
-    await repository.deleteByInstance('instance-1');
+    await repository.deleteByInstance(instanceId);
 
     // Assert
-    expect(deleteMany).toHaveBeenCalledWith({ instanceId: 'instance-1' });
+    expect(deleteMany).toHaveBeenCalledWith({ instanceId: instanceId.value });
   });
 });

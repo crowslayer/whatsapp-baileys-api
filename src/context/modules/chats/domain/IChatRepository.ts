@@ -14,7 +14,7 @@ export interface IChatRepository {
   upsert(chat: ChatAggregate): Promise<void>;
   upsertMany(chats: ChatAggregate[]): Promise<void>;
 
-  delete(chatId: string, instanceId: string): Promise<void>;
-  deleteByInstance(instanceId: string): Promise<void>;
-  deleteMany(instanceId: string, chatIds: string[]): Promise<void>;
+  delete(chatId: ChatId, instanceId: InstanceId): Promise<void>;
+  deleteByInstance(instanceId: InstanceId): Promise<void>;
+  deleteMany(instanceId: InstanceId, chatIds: string[]): Promise<void>;
 }

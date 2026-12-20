@@ -45,6 +45,14 @@ export abstract class Event<TEventName extends string, TPayload> implements IEve
   }
 
   protected freezePayload<T>(payload: T): Readonly<T> {
+    if (payload === null || typeof payload !== 'object' || Object.isFrozen(payload)) {
+      return payload;
+    }
+
+    Object.values(payload).forEach((value) => {
+      this.freezePayload(value);
+    });
+
     return Object.freeze(payload);
   }
 

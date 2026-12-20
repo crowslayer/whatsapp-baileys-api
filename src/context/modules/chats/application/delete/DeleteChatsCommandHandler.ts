@@ -11,6 +11,6 @@ export class DeleteChatsCommandHandler implements ICommandHandler<DeleteChatsCom
   }
 
   async handle(command: DeleteChatsCommand): Promise<void> {
-    await this.useCase.execute(command.instanceId, command.chats);
+    await this.useCase.execute(command);
   }
 }

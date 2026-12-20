@@ -36,7 +36,7 @@ export class ChatSynchronizeService implements IChatSynchronizer {
     if (isFullSync) {
       // History sync inicial: reemplaza todo para garantizar consistencia.
       this.logger.info('[Chats] Syncrhonize initital chats');
-      await this._chatRepository.deleteByInstance(instanceId);
+      await this._chatRepository.deleteByInstance(InstanceId.fromString(instanceId));
       await this._chatRepository.saveMany(aggregates);
     } else {
       // Actualizaciones en tiempo real: upsert incremental.
@@ -60,7 +60,11 @@ export class ChatSynchronizeService implements IChatSynchronizer {
   async deleteChats(instanceId: string, chatIds: string[]): Promise<void> {
     if (chatIds.length === 0) return;
     this.logger.info('[Chats] Delete chats');
-    await Promise.all(chatIds.map((chatId) => this._chatRepository.delete(chatId, instanceId)));
+    await Promise.all(
+      chatIds.map((chatId) =>
+        this._chatRepository.delete(ChatId.fromString(chatId), InstanceId.fromString(instanceId))
+      )
+    );
   }
 
   // ─── Helpers privados ────────────────────────────────────────────────────────

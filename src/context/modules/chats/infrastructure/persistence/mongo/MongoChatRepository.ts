@@ -96,23 +96,23 @@ export class MongoChatRepository extends MongoRepository implements IChatReposit
     }
   }
 
-  async delete(chatId: string, instanceId: string): Promise<void> {
+  async delete(chatId: ChatId, instanceId: InstanceId): Promise<void> {
     try {
-      await ChatModel.deleteOne({ chatId, instanceId });
+      await ChatModel.deleteOne({ chatId: chatId.value, instanceId: instanceId.value });
     } catch (error) {
       throw this.translateError(error);
     }
   }
 
-  async deleteByInstance(instanceId: string): Promise<void> {
+  async deleteByInstance(instanceId: InstanceId): Promise<void> {
     try {
-      await ChatModel.deleteMany({ instanceId });
+      await ChatModel.deleteMany({ instanceId: instanceId.value });
     } catch (error) {
       throw this.translateError(error);
     }
   }
 
-  async deleteMany(instanceId: string, chatIds: string[]): Promise<void> {
+  async deleteMany(instanceId: InstanceId, chatIds: string[]): Promise<void> {
     if (chatIds.length === 0) return;
     try {
       await ChatModel.deleteMany({
