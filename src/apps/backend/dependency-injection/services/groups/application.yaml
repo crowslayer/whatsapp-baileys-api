@@ -43,6 +43,12 @@ services:
       - '@group.infrastructure.repository.group_repository'
     public: true
 
+  groups.application.participants.update.group_participant_updater:
+    class: 'context/modules/groups/application/participants/update/GroupParticipantsUpdater'
+    arguments:
+      - '@group.infrastructure.repository.group_repository'
+    public: true
+
   # =============================================
   # CommandHandlers
   # =============================================
@@ -66,6 +72,14 @@ services:
     class: 'context/modules/groups/application/participants/remove/RemoveParticipantsGroupCommandHandler'
     arguments:
       - '@application.groups.participants.participants_remover'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  groups.application.participants.update.update_group_participants_command_handler:
+    class: 'context/modules/groups/application/participants/update/UpdateGroupParticipantsCommandHandler'
+    arguments:
+      - '@groups.application.participants.update.group_participant_updater'
     tags:
       - { name: 'commandHandler' }
     public: true
@@ -100,7 +114,7 @@ services:
   # =============================================
   # Subscriber
   # =============================================
-  group.application.events.subscriber.persist_groups_on_upsert:
+  groups.application.events.subscriber.persist_groups_on_upsert:
     class: 'context/modules/groups/application/events/subscribers/PersistGroupsOnUpsertSubscriber'
     arguments:
       - '@groups.application.upsert.groups_upserter'
@@ -108,10 +122,18 @@ services:
       - { name: 'subscriber' }
     public: true
 
-  group.application.events.subscriber.persist_group_on_update:
+  groups.application.events.subscriber.persist_group_on_update:
     class: 'context/modules/groups/application/events/subscribers/PersistGroupsOnUpdateSubscriber'
     arguments:
       - '@groups.application.update.groups_updater'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  groups.application.events.subscriber.persist_group_participant_on_update:
+    class: 'context/modules/groups/application/events/subscribers/PersistGroupParticipantsOnUpdateSubscriber'
+    arguments:
+      - '@groups.application.participants.update.group_participant_updater'
     tags:
       - { name: 'subscriber' }
     public: true
