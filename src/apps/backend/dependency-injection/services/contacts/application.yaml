@@ -17,6 +17,12 @@ services:
       - '@contacts.infrastructure.persistence.mongo.mongo_contact_repository'
     public: true
 
+  contacts.application.resolver.contact_resolver:
+    class: 'context/modules/contacts/application/resolver/ContactResolver'
+    arguments:
+      - '@contacts.infrastructure.persistence.mongo.mongo_contact_repository'
+    public: true
+
   # =============================================
   # CommandHandlers
   # =============================================
@@ -40,13 +46,13 @@ services:
   # QueryHandlers
   # =============================================
 
-  # application.campaign.find.by-id.campaign_finder_by_id_handler:
-  #   class: 'context/modules/campaign/application/find/by-id/CampaignByIdQueryHandler'
-  #   arguments:
-  #     - '@application.campaign.find.by-id.campaign_finder_by_id'
-  #   tags:
-  #     - { name: 'queryHandler' }
-  #   public: true
+  contacts.application.resolver.resolve_contact_query_handler:
+    class: 'context/modules/contacts/application/resolver/ResolveContactQueryHandler'
+    arguments:
+      - '@contacts.application.resolver.contact_resolver'
+    tags:
+      - { name: 'queryHandler' }
+    public: true
 
   # =============================================
   # EventSubscribers
@@ -71,6 +77,14 @@ services:
     class: 'context/modules/contacts/application/events/subscribers/WhatsAppContactsUpsertedSubscriber'
     arguments:
       - '@contacts.application.update.contact_updater'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  contacts.application.events.subscriber.contact_identity_mapped_subscriber:
+    class: 'context/modules/contacts/application/events/subscribers/ContactIdentityMappedSubscriber'
+    arguments:
+      - '@contacts.application.resolver.contact_resolver'
     tags:
       - { name: 'subscriber' }
     public: true

@@ -9,6 +9,7 @@ export interface IContact {
   phoneNumber?: string;
   lid?: string;
   aliases: string[];
+  username?: string;
 
   name?: string;
   notify?: string;
@@ -31,6 +32,7 @@ export interface IContactUpdate {
   isBusiness?: boolean;
 
   aliases?: string[];
+  username?: string;
   source?: ContactSource;
   observedAt: Date;
 }
@@ -43,6 +45,7 @@ export interface IContactUpsert {
   phoneNumber?: string;
   lid?: string;
   aliases?: string[];
+  username?: string;
 
   name?: string;
   notify?: string;

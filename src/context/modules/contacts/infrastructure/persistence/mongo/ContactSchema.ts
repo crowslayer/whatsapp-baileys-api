@@ -19,6 +19,7 @@ export interface IContactDocument {
   name?: string;
   notify?: string;
   verifiedName?: string;
+  username?: string;
 
   isBusiness?: boolean;
 
@@ -33,16 +34,19 @@ export const ContactSchema = new Schema<IContactDocument>(
     contactId: {
       type: String,
       required: true,
+      trim: true,
     },
 
     instanceId: {
       type: String,
       required: true,
+      index: true,
     },
 
     jid: {
       type: String,
       required: true,
+      trim: true,
     },
 
     phoneNumber: {
@@ -62,6 +66,7 @@ export const ContactSchema = new Schema<IContactDocument>(
 
     identifiers: {
       type: [String],
+      required: true,
       default: [],
     },
 
@@ -76,6 +81,11 @@ export const ContactSchema = new Schema<IContactDocument>(
     },
 
     verifiedName: {
+      type: String,
+      default: undefined,
+    },
+
+    username: {
       type: String,
       default: undefined,
     },
@@ -115,12 +125,8 @@ ContactSchema.index({ instanceId: 1, contactId: 1 }, { unique: true });
 // diferentes de la misma instancia.
 ContactSchema.index({ instanceId: 1, identifiers: 1 }, { unique: true });
 
-ContactSchema.index({
-  instanceId: 1,
-  phoneNumber: 1,
-});
+ContactSchema.index({ instanceId: 1, phoneNumber: 1 });
 
-ContactSchema.index({
-  instanceId: 1,
-  lastSeenAt: -1,
-});
+ContactSchema.index({ instanceId: 1, lastSeenAt: -1 });
+
+ContactSchema.index({ instanceId: 1, jid: 1 });

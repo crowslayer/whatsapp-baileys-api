@@ -9,6 +9,7 @@ import { WhatsAppChatsUpdatedEvent } from '@modules/chats/domain/events/WhatsApp
 import { WhatsAppChatsUpsertedEvent } from '@modules/chats/domain/events/WhatsAppChatsUpsertedEvent';
 import { IChat } from '@modules/chats/domain/IChat';
 import { WhatsAppContactDiscoveredEvent } from '@modules/contacts/domain/events/WhatsAppContactDiscoveredEvent';
+import { WhatsAppContactIdentityMappedEvent } from '@modules/contacts/domain/events/WhatsAppContactIdentityMappedEvent';
 import { WhatsAppContactsUpdatedEvent } from '@modules/contacts/domain/events/WhatsAppContactsUpdatedEvent';
 import { WhatsAppContactsUpsertedEvent } from '@modules/contacts/domain/events/WhatsAppContactsUpsertedEvent';
 import { BaileysContactMapper } from '@modules/contacts/infrastructure/mappers/BaileysContactMapper';
@@ -358,12 +359,29 @@ export class BaileysEventRouter {
         this.eventBus.publish([
           WhastAppLabelEditEvent.create({
             aggregateId: this.instance.instanceId,
+            // eslint-disable-next-line
             eventId: EventId.create().value,
             occurredOn: new Date(),
-
             payload: label,
           }),
         ]);
+      }
+      // ─────────────────────────────────────────────
+      // Lid
+      // ─────────────────────────────────────────────
+      if (events['lid-mapping.update']) {
+        const lidMapping = events['lid-mapping.update'];
+        const mapping = BaileysContactMapper.toIdentityMapping(lidMapping);
+        if (mapping) {
+          this.eventBus.publish([
+            WhatsAppContactIdentityMappedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: { mapping },
+            }),
+          ]);
+        }
       }
     });
   }

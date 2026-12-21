@@ -1,3 +1,4 @@
+import { IContactIdentityMapping } from '@modules/contacts/domain/events/WhatsAppContactIdentityMappedEvent';
 import { ContactSource, IContactUpdate, IContactUpsert } from '@modules/contacts/domain/IContact';
 
 export class BaileysContactMapper {
@@ -8,6 +9,7 @@ export class BaileysContactMapper {
       name?: string | null;
       notify?: string | null;
       verifiedName?: string | null;
+      username?: string | null;
     },
     source: ContactSource = 'agenda'
   ): IContactUpsert | null {
@@ -59,6 +61,7 @@ export class BaileysContactMapper {
       name?: string;
       notify?: string;
       verifiedName?: string;
+      username?: string;
     }
   ): IContactUpsert {
     const identifiers = [jid, alternateJid].filter((value): value is string => Boolean(value));
@@ -67,8 +70,6 @@ export class BaileysContactMapper {
 
     const lidJid = identifiers.find((value) => value.endsWith('@lid'));
 
-    // Preferimos PN cuando Baileys proporciona
-    // ambos identificadores asociados.
     const canonicalJid = phoneJid ?? jid;
 
     const phoneNumber = phoneJid ? this.extractPhoneNumber(phoneJid) : undefined;
@@ -109,6 +110,7 @@ export class BaileysContactMapper {
       name?: string | null;
       notify?: string | null;
       verifiedName?: string | null;
+      username?: string | null;
     },
     source: ContactSource = 'agenda'
   ): IContactUpdate | null {
@@ -132,6 +134,19 @@ export class BaileysContactMapper {
 
       source,
       observedAt: new Date(),
+    };
+  }
+
+  static toIdentityMapping(
+    mapping: { pn: string; lid: string } | null
+  ): IContactIdentityMapping | null {
+    if (!mapping?.pn?.endsWith('@s.whatsapp.net') || !mapping.lid?.endsWith('@lid')) {
+      return null;
+    }
+
+    return {
+      pn: mapping.pn,
+      lid: mapping.lid,
     };
   }
 }

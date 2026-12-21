@@ -13,6 +13,10 @@ export class MongoContactRepository extends MongoRepository implements IContactR
     super();
   }
 
+  async upsert(contact: IContactUpsert): Promise<void> {
+    await this.upsertOne(contact);
+  }
+
   async upsertMany(contacts: IContactUpsert[]): Promise<void> {
     if (!contacts.length) return;
 
@@ -20,7 +24,7 @@ export class MongoContactRepository extends MongoRepository implements IContactR
       await this.upsertOne(contact);
     }
   }
-  // eslint-disable-next-line
+
   private async upsertOne(contact: IContactUpsert): Promise<void> {
     const identifiers = this.getIdentifiers(contact);
 
@@ -38,6 +42,7 @@ export class MongoContactRepository extends MongoRepository implements IContactR
     this.setDefined($set, 'notify', contact.notify);
     this.setDefined($set, 'verifiedName', contact.verifiedName);
     this.setDefined($set, 'isBusiness', contact.isBusiness);
+    this.setDefined($set, 'username', contact.username);
 
     const update = {
       $set,
@@ -69,34 +74,16 @@ export class MongoContactRepository extends MongoRepository implements IContactR
         })
         .exec();
     } catch (error) {
-      // Dos eventos concurrentes pueden intentar crear
-      // la misma identidad. El índice único protege la colección.
       if (this.isDuplicateKeyError(error)) {
-        await this.model
-          .updateOne(
-            filter,
-            {
-              $set,
-              $addToSet: {
-                sources: contact.source,
-                identifiers: { $each: identifiers },
-                aliases: { $each: contact.aliases ?? [] },
-              },
-              $max: {
-                lastSeenAt: contact.observedAt,
-              },
-            },
-            {
-              runValidators: true,
-            }
-          )
-          .exec();
-
-        return;
+        throw error;
       }
 
       throw error;
     }
+  }
+
+  async updateIfExists(contact: IContactUpdate): Promise<void> {
+    await this.updateOneIfExists(contact);
   }
 
   async updateManyIfExists(contacts: IContactUpdate[]): Promise<void> {
@@ -108,18 +95,33 @@ export class MongoContactRepository extends MongoRepository implements IContactR
   }
 
   private async updateOneIfExists(contact: IContactUpdate): Promise<void> {
+    const update = this.buildUpdate(contact);
+
+    if (!Object.keys(update).length) return;
+
+    await this.model
+      .updateOne(
+        {
+          instanceId: contact.instanceId,
+          $or: [{ contactId: contact.contactId }, { identifiers: contact.contactId }],
+        },
+        update,
+        {
+          upsert: false,
+          runValidators: true,
+        }
+      )
+      .exec();
+  }
+
+  private buildUpdate(contact: IContactUpdate): Record<string, unknown> {
     const $set: Record<string, unknown> = {};
 
     this.setDefined($set, 'name', contact.name);
     this.setDefined($set, 'notify', contact.notify);
     this.setDefined($set, 'verifiedName', contact.verifiedName);
     this.setDefined($set, 'isBusiness', contact.isBusiness);
-
-    const update: Record<string, unknown> = {};
-
-    if (Object.keys($set).length > 0) {
-      update.$set = $set;
-    }
+    this.setDefined($set, 'username', contact.username);
 
     const $addToSet: Record<string, unknown> = {};
 
@@ -137,6 +139,12 @@ export class MongoContactRepository extends MongoRepository implements IContactR
       };
     }
 
+    const update: Record<string, unknown> = {};
+
+    if (Object.keys($set).length) {
+      update.$set = $set;
+    }
+
     if (Object.keys($addToSet).length > 0) {
       update.$addToSet = $addToSet;
     }
@@ -145,19 +153,63 @@ export class MongoContactRepository extends MongoRepository implements IContactR
       lastSeenAt: contact.observedAt,
     };
 
-    await this.model
-      .updateOne(
-        {
-          instanceId: contact.instanceId,
-          $or: [{ contactId: contact.contactId }, { identifiers: contact.contactId }],
+    return update;
+  }
+
+  async resolveIdentity(instanceId: string, pn: string, lid: string): Promise<IContact | null> {
+    const documents = await this.model
+      .find({
+        instanceId,
+        identifiers: {
+          $in: [pn, lid],
         },
-        update,
+      })
+      .limit(2)
+      .lean()
+      .exec();
+
+    // Ningún contacto conocido.
+    if (!documents.length) {
+      return null;
+    }
+
+    // PN y LID pertenecen a documentos diferentes.
+    // No fusionamos identidades automáticamente.
+    if (documents.length > 1) {
+      throw new Error(
+        `Contact identity conflict: PN ${pn} and LID ${lid} ` +
+          `belong to different contacts in instance ${instanceId}`
+      );
+    }
+
+    const document = documents[0];
+
+    const updated = await this.model
+      .findOneAndUpdate(
         {
-          upsert: false,
+          instanceId,
+          contactId: document.contactId,
+        },
+        {
+          $set: {
+            lid,
+            phoneNumber: this.extractPhoneNumber(pn),
+          },
+          $addToSet: {
+            identifiers: {
+              $each: [pn, lid],
+            },
+          },
+        },
+        {
+          new: true,
           runValidators: true,
         }
       )
+      .lean()
       .exec();
+
+    return updated ? this.toDomain(updated) : null;
   }
 
   async findByIdentifier(instanceId: string, identifier: string): Promise<IContact | null> {
@@ -190,6 +242,14 @@ export class MongoContactRepository extends MongoRepository implements IContactR
       .filter((value, index, values) => values.indexOf(value) === index);
   }
 
+  private extractPhoneNumber(jid: string): string | undefined {
+    if (!jid.endsWith('@s.whatsapp.net')) {
+      return undefined;
+    }
+
+    return jid.split('@')[0].split(':')[0];
+  }
+
   private setDefined(target: Record<string, unknown>, key: string, value: unknown): void {
     if (value !== undefined) {
       target[key] = value;
@@ -213,6 +273,7 @@ export class MongoContactRepository extends MongoRepository implements IContactR
       name: document.name,
       notify: document.notify,
       verifiedName: document.verifiedName,
+      username: document.username,
 
       isBusiness: document.isBusiness,
 
@@ -221,12 +282,5 @@ export class MongoContactRepository extends MongoRepository implements IContactR
       firstSeenAt: new Date(document.firstSeenAt),
       lastSeenAt: new Date(document.lastSeenAt),
     };
-  }
-  async upsert(contact: IContactUpsert): Promise<void> {
-    await this.upsertOne(contact);
-  }
-
-  async updateIfExists(contact: IContactUpdate): Promise<void> {
-    await this.updateOneIfExists(contact);
   }
 }

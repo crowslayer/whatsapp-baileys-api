@@ -24,4 +24,6 @@ export interface IContactRepository {
   upsertMany(contacts: IContactUpsert[]): Promise<void>;
 
   updateManyIfExists(contacts: IContactUpdate[]): Promise<void>;
+
+  resolveIdentity(instanceId: string, pn: string, lid: string): Promise<IContact | null>;
 }
