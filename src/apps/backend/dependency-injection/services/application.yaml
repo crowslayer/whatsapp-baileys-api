@@ -8,9 +8,10 @@ imports:
   - { resource: ./shared.yaml }
   - { resource: ./infrastructure.yaml }
   - { resource: ./instances/index.yaml }
+  - { resource: ./flows/index.yaml }
   - { resource: ./bot/index.yaml }
   - { resource: ./campaigns/index.yaml }
   - { resource: ./chats/index.yaml }
-  - { resource: ./flows/index.yaml }
   - { resource: ./groups/index.yaml }
   - { resource: ./messages/index.yaml }
+  - { resource: ./contacts/index.yaml }

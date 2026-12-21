@@ -1,0 +1,76 @@
+# =============================================
+# Services
+# =============================================
+services:
+  # =============================================
+  # Uses cases
+  # =============================================
+  contacts.application.update.contact_updater:
+    class: 'context/modules/contacts/application/update/ContactUpdater'
+    arguments:
+      - '@contacts.infrastructure.persistence.mongo.mongo_contact_repository'
+    public: true
+
+  contacts.application.upsert.contact_upserter:
+    class: 'context/modules/contacts/application/upsert/ContactUpserter'
+    arguments:
+      - '@contacts.infrastructure.persistence.mongo.mongo_contact_repository'
+    public: true
+
+  # =============================================
+  # CommandHandlers
+  # =============================================
+  contacts.application.update.update_contact_command_handler:
+    class: 'context/modules/contacts/application/update/UpdateContactCommandHandler'
+    arguments:
+      - '@contacts.application.update.contact_updater'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  contacts.application.upsert.upsert_contact_command_handler:
+    class: 'context/modules/contacts/application/upsert/UpsertContactCommandHandler'
+    arguments:
+      - '@contacts.application.upsert.contact_upserter'
+    tags:
+      - { name: 'commandHandler' }
+    public: true
+
+  # =============================================
+  # QueryHandlers
+  # =============================================
+
+  # application.campaign.find.by-id.campaign_finder_by_id_handler:
+  #   class: 'context/modules/campaign/application/find/by-id/CampaignByIdQueryHandler'
+  #   arguments:
+  #     - '@application.campaign.find.by-id.campaign_finder_by_id'
+  #   tags:
+  #     - { name: 'queryHandler' }
+  #   public: true
+
+  # =============================================
+  # EventSubscribers
+  # =============================================
+  contacts.application.events.subscriber.whatsapp_contact_discovered_subscriber:
+    class: 'context/modules/contacts/application/events/subscribers/WhatsAppContactDiscoveredSubscriber'
+    arguments:
+      - '@contacts.application.upsert.contact_upserter'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  contacts.application.events.subscriber.whatsapp_contact_updated_subscriber:
+    class: 'context/modules/contacts/application/events/subscribers/WhatsAppContactsUpdatedSubscriber'
+    arguments:
+      - '@contacts.application.update.contact_updater'
+    tags:
+      - { name: 'subscriber' }
+    public: true
+
+  contacts.application.events.subscriber.whatsapp_contact_updserted_subscriber:
+    class: 'context/modules/contacts/application/events/subscribers/WhatsAppContactsUpsertedSubscriber'
+    arguments:
+      - '@contacts.application.update.contact_updater'
+    tags:
+      - { name: 'subscriber' }
+    public: true

@@ -1,19 +1,9 @@
 import { Event, IEventMetadata, SerializedEvent } from '@shared/domain/event/Event';
 
-type Contact = {
-  contactId: string;
-  name?: string;
-  notify?: string;
-  lid?: string;
-  phoneNumber?: string;
-  username?: string;
-  verifiedName?: string;
-  imgUrl?: string | null;
-  status?: string;
-};
+import { IContactUpsert } from '@modules/contacts/domain/IContact';
 
 type ContactsUpsertedPayload = {
-  contacts: Contact[];
+  contacts: IContactUpsert[];
 };
 
 type ChatEventPrimitives = SerializedEvent<

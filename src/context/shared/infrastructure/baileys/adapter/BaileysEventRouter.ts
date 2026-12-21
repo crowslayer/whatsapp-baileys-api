@@ -1,4 +1,4 @@
-import { Chat, GroupMetadata, WASocket } from '@whiskeysockets/baileys';
+import { Chat, GroupMetadata, WAMessage, WASocket } from '@whiskeysockets/baileys';
 
 import { EventId } from '@shared/domain/event/EventId';
 import { IEventBus } from '@shared/domain/event/IEventBus';
@@ -8,8 +8,10 @@ import { WhatsAppChatsDeletedEvent } from '@modules/chats/domain/events/WhatsApp
 import { WhatsAppChatsUpdatedEvent } from '@modules/chats/domain/events/WhatsAppChatsUpdatedEvent';
 import { WhatsAppChatsUpsertedEvent } from '@modules/chats/domain/events/WhatsAppChatsUpsertedEvent';
 import { IChat } from '@modules/chats/domain/IChat';
+import { WhatsAppContactDiscoveredEvent } from '@modules/contacts/domain/events/WhatsAppContactDiscoveredEvent';
 import { WhatsAppContactsUpdatedEvent } from '@modules/contacts/domain/events/WhatsAppContactsUpdatedEvent';
 import { WhatsAppContactsUpsertedEvent } from '@modules/contacts/domain/events/WhatsAppContactsUpsertedEvent';
+import { BaileysContactMapper } from '@modules/contacts/infrastructure/mappers/BaileysContactMapper';
 import { WhatsAppGroupParticipantsUpdateEvent } from '@modules/groups/domain/events/WhatsAppGroupParticipantsUpdateEvent';
 import { WhatsAppGroupUpdateEvent } from '@modules/groups/domain/events/WhatsAppGroupUpdateEvent';
 import { WhatsAppGroupUpsertEvent } from '@modules/groups/domain/events/WhatsAppGroupUpsertEvent';
@@ -43,7 +45,10 @@ export class BaileysEventRouter {
         if (type === 'notify') {
           const domainEvents = messages
             .filter((msg) => !msg.key.fromMe && msg.message)
-            .map((msg) => BaileysMessageMapper.toIncomingMessage(this.instance.instanceId, msg))
+            .map((msg) => {
+              this.publishContactFromMessage(msg);
+              return BaileysMessageMapper.toIncomingMessage(this.instance.instanceId, msg);
+            })
             .filter((payload): payload is NonNullable<typeof payload> => Boolean(payload))
             .map((payload) =>
               IncomingWhatsAppMessage.create({
@@ -148,14 +153,13 @@ export class BaileysEventRouter {
       // Contacts
       // ─────────────────────────────────────────────
       if (events['contacts.upsert']) {
-        const contacts = events['contacts.upsert'].map((contact) => {
-          return {
-            contactId: contact.id,
-            ...contact,
-          };
-        });
+        const contacts = events['contacts.upsert']
+          .map((contact) =>
+            BaileysContactMapper.toDomain(this.instance.instanceId, contact, 'agenda')
+          )
+          .filter((contact) => contact !== null);
 
-        if (contacts) {
+        if (contacts.length > 0) {
           this.eventBus.publish([
             WhatsAppContactsUpsertedEvent.create({
               aggregateId: this.instance.instanceId,
@@ -168,14 +172,13 @@ export class BaileysEventRouter {
       }
 
       if (events['contacts.update']) {
-        const contacts = events['contacts.update'].map((contact) => {
-          return {
-            contactId: contact.id,
-            ...contact,
-          };
-        });
+        const contacts = events['contacts.update']
+          .map((contact) =>
+            BaileysContactMapper.toUpdateDomain(this.instance.instanceId, contact, 'agenda')
+          )
+          .filter((contact): contact is NonNullable<typeof contact> => contact !== null);
 
-        if (contacts) {
+        if (contacts.length > 0) {
           this.eventBus.publish([
             WhatsAppContactsUpdatedEvent.create({
               aggregateId: this.instance.instanceId,
@@ -357,11 +360,37 @@ export class BaileysEventRouter {
             aggregateId: this.instance.instanceId,
             eventId: EventId.create().value,
             occurredOn: new Date(),
+
             payload: label,
           }),
         ]);
       }
     });
+  }
+
+  private publishContactFromMessage(msg: WAMessage): void {
+    if (msg.key.fromMe || !msg.message) return;
+
+    const isGroup = msg.key.remoteJid?.endsWith('@g.us');
+
+    if (isGroup) return;
+
+    const contact = BaileysContactMapper.fromIncomingMessage(
+      this.instance.instanceId,
+      msg.key.remoteJid ?? '',
+      msg.key.remoteJidAlt
+    );
+
+    if (!contact) return;
+
+    this.eventBus.publish([
+      WhatsAppContactDiscoveredEvent.create({
+        aggregateId: this.instance.instanceId,
+        eventId: EventId.create().value,
+        occurredOn: new Date(),
+        payload: contact,
+      }),
+    ]);
   }
 
   // ─────────────────────────────────────────────

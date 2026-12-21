@@ -296,8 +296,12 @@ describe('BaileysEventRouter', () => {
           contacts: [
             {
               contactId: '1@s.whatsapp.net',
-              id: '1@s.whatsapp.net',
+              instanceId: instance.instanceId,
+              jid: '1@s.whatsapp.net',
               name: 'Alice',
+              aliases: [],
+              source: 'agenda',
+              observedAt: expect.any(Date),
             },
           ],
         },
@@ -324,12 +328,51 @@ describe('BaileysEventRouter', () => {
           contacts: [
             {
               contactId: '1@s.whatsapp.net',
-              id: '1@s.whatsapp.net',
+              instanceId: instance.instanceId,
               name: 'Alice Updated',
+              observedAt: expect.any(Date),
             },
           ],
         },
       });
+    });
+
+    it('ignores contacts without an id on upsert', async () => {
+      await dispatch?.({
+        'contacts.upsert': [
+          {
+            name: 'Alice',
+          },
+        ],
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('ignores contacts without an id on update', async () => {
+      await dispatch?.({
+        'contacts.update': [
+          {
+            name: 'Alice Updated',
+          },
+        ],
+      } as never);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+    it('marks agenda contacts with agenda source', async () => {
+      await dispatch?.({
+        'contacts.upsert': [
+          {
+            id: '1@s.whatsapp.net',
+            name: 'Alice',
+          },
+        ],
+      } as never);
+
+      const [event] = publish.mock.calls[0][0];
+
+      expect(event.payload.contacts[0].source).toBe('agenda');
     });
   });
 

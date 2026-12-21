@@ -1,0 +1,18 @@
+# =============================================
+# Infrastructure Services
+# =============================================
+services:
+  # =============================================
+  #  Repositories
+  # =============================================
+  contacts.infrastructure.persistence.mongo.mongo_contact_repository:
+    class: 'context/modules/contacts/infrastructure/persistence/mongo/MongoContactRepository'
+    public: true
+
+  # =============================================
+  # Http
+  # =============================================
+
+  # =============================================
+  #
+  # =============================================
