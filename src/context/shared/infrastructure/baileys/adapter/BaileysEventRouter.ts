@@ -20,6 +20,8 @@ import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
 import { WhastAppLabelAssociationEvent } from '@modules/labels/domain/events/WhastAppLabelAssociationEvent';
 import { WhastAppLabelEditEvent } from '@modules/labels/domain/events/WhastAppLabelEditEvent';
 import { IncomingWhatsAppMessage } from '@modules/messages/domain/events/IncomingWhatsAppMessage';
+import { WhatsAppPresenceUpdatedEvent } from '@modules/presence/domain/events/WhatsAppPresenceUpdatedEvent';
+import { IPresence } from '@modules/presence/domain/IPresence';
 
 export class BaileysEventRouter {
   constructor(
@@ -189,7 +191,30 @@ export class BaileysEventRouter {
       // Presence
       // ─────────────────────────────────────────────
       if (events['presence.update']) {
-        // await this.handlers.onPresenceUpdate?.(events['presence.update']);
+        const presence = events['presence.update'];
+        const presences: IPresence[] = Object.entries(presence.presences).map(
+          ([participantId, data]) => ({
+            participantId,
+            status: data.lastKnownPresence,
+            ...(data.lastSeen !== undefined && {
+              lastSeen: data.lastSeen,
+            }),
+          })
+        );
+
+        if (presences.length > 0) {
+          this.eventBus.publish([
+            WhatsAppPresenceUpdatedEvent.create({
+              aggregateId: this.instance.instanceId,
+              eventId: EventId.create().value,
+              occurredOn: new Date(),
+              payload: {
+                chatId: presence.id,
+                presences,
+              },
+            }),
+          ]);
+        }
       }
 
       // ─────────────────────────────────────────────
