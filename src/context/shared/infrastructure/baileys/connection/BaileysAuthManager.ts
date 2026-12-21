@@ -1,7 +1,8 @@
+import fs from 'node:fs';
 import { rm } from 'node:fs/promises';
-import path from 'node:path';
+import path, { dirname } from 'node:path';
 
-import { AuthenticationState, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import { AuthenticationState, useSqliteAuthState } from 'baileys';
 
 export interface IBaileysAuthContext {
   state: AuthenticationState;
@@ -9,12 +10,22 @@ export interface IBaileysAuthContext {
 }
 
 export class BaileysAuthManager {
+  private _connections = new Map<string, () => Promise<void> | void>();
+
   constructor(private readonly basePath: string = path.join(process.cwd(), 'sessions')) {}
 
   async load(instanceId: string): Promise<IBaileysAuthContext> {
+    await this.close(instanceId);
+
     const authPath = this.getPath(instanceId);
 
-    const { state, saveCreds } = await useMultiFileAuthState(authPath);
+    const { state, saveCreds, close } = await useSqliteAuthState({
+      dbPath: authPath,
+    });
+
+    this._connections.set(instanceId, async () => {
+      if (close) await close();
+    });
 
     return {
       state,
@@ -22,12 +33,25 @@ export class BaileysAuthManager {
     };
   }
 
-  async clear(instanceId: string): Promise<void> {
-    const authPath = this.getPath(instanceId);
+  async close(instanceId: string): Promise<void> {
+    const closeConnection = this._connections.get(instanceId);
+    if (closeConnection) {
+      await closeConnection();
+      this._connections.delete(instanceId);
+    }
+  }
 
-    await rm(authPath, {
+  async clear(instanceId: string): Promise<void> {
+    this.close(instanceId);
+
+    const authPath = this.getPath(instanceId);
+    const instanceDir = dirname(authPath);
+
+    await rm(instanceDir, {
       recursive: true,
       force: true,
+      maxRetries: 3,
+      retryDelay: 100,
     });
   }
 
@@ -38,6 +62,12 @@ export class BaileysAuthManager {
       throw new Error('Invalid instance identifier');
     }
 
-    return path.join(this.basePath, safeId);
+    const sessionDir = path.resolve(process.cwd(), 'sessions', safeId);
+
+    if (!fs.existsSync(sessionDir)) {
+      fs.mkdirSync(sessionDir, { recursive: true });
+    }
+
+    return path.join(sessionDir, 'session.db');
   }
 }

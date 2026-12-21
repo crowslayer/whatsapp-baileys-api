@@ -1,4 +1,4 @@
-import { Chat, GroupMetadata, WAMessage, WASocket } from '@whiskeysockets/baileys';
+import { Chat, GroupMetadata, WAMessage, WASocket } from 'baileys';
 
 import { EventId } from '@shared/domain/event/EventId';
 import { IEventBus } from '@shared/domain/event/IEventBus';

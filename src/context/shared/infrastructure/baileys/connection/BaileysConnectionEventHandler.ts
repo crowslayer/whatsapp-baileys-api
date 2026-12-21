@@ -1,4 +1,4 @@
-import { WASocket } from '@whiskeysockets/baileys';
+import { WASocket } from 'baileys';
 import QRCode from 'qrcode';
 
 import { EventId } from '@shared/domain/event/EventId';

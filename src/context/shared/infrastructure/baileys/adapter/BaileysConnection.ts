@@ -1,6 +1,6 @@
 import NodeCache from '@cacheable/node-cache';
 import { Boom } from '@hapi/boom';
-import { CacheStore, WASocket } from '@whiskeysockets/baileys';
+import { CacheStore, WASocket } from 'baileys';
 
 import { IEventBus } from '@shared/domain/event/IEventBus';
 import { BaileysAuthManager } from '@shared/infrastructure/baileys/connection/BaileysAuthManager';

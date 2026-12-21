@@ -1,4 +1,4 @@
-import { WAMessage, WAMessageContent } from '@whiskeysockets/baileys/lib/Types/Message';
+import { WAMessage, WAMessageContent } from 'baileys/lib/Types/Message';
 
 import {
   MessageContext,

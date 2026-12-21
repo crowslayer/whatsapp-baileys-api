@@ -6,7 +6,7 @@ import {
   WAMessage,
   WAMessageKey,
   WASocket,
-} from '@whiskeysockets/baileys';
+} from 'baileys';
 
 import { RequestFile } from '@shared/domain/RequestFile';
 import { IMessageService } from '@shared/domain/whatsapp/IMessageService';

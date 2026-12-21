@@ -1,4 +1,4 @@
-import { WAPrivacyGroupAddValue, WAPrivacyValue, WASocket } from '@whiskeysockets/baileys';
+import { WAPrivacyGroupAddValue, WAPrivacyValue, WASocket } from 'baileys';
 
 import { IPrivacyService } from '@shared/domain/whatsapp/IPrivacyService';
 import { BaileysError } from '@shared/infrastructure/baileys/adapter/BaileysError';

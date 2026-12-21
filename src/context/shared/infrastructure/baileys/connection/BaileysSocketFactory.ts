@@ -4,7 +4,7 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   isJidBroadcast,
   makeCacheableSignalKeyStore,
-} from '@whiskeysockets/baileys';
+} from 'baileys';
 import pino from 'pino';
 
 import { BaileysAuthManager } from '@shared/infrastructure/baileys/connection/BaileysAuthManager';

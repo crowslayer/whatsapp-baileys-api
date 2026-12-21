@@ -1,4 +1,4 @@
-import { AnyMessageContent, LastMessageList, WASocket } from '@whiskeysockets/baileys';
+import { AnyMessageContent, LastMessageList, WASocket } from 'baileys';
 
 import { BaileysError } from '@shared/infrastructure/baileys/adapter/BaileysError';
 import { WhatsAppConnectionError } from '@shared/infrastructure/errors/WhatsAppConnectionError';

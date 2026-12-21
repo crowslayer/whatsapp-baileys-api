@@ -1,4 +1,4 @@
-import { USyncQueryResultList, WABusinessProfile, WASocket } from '@whiskeysockets/baileys';
+import { USyncQueryResultList, WABusinessProfile, WASocket } from 'baileys';
 
 import { InfrastructureError } from '@shared/domain/error/InfrastructureError';
 import { IProfileService } from '@shared/domain/whatsapp/IProfileService';

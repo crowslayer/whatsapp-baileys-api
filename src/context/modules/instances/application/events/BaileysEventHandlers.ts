@@ -1,5 +1,5 @@
-import { Contact, GroupMetadata, WACallEvent, WAMessage } from '@whiskeysockets/baileys';
-import { Label } from '@whiskeysockets/baileys/lib/Types/Label';
+import { Contact, GroupMetadata, WACallEvent, WAMessage } from 'baileys';
+import { Label } from 'baileys/lib/Types/Label';
 
 import { WebhookService } from '@apps/backend/http/webhooks/WebhookService';
 

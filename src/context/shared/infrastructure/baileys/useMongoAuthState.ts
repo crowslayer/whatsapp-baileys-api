@@ -5,7 +5,7 @@ import {
   SignalDataTypeMap,
   initAuthCreds,
   proto,
-} from '@whiskeysockets/baileys';
+} from 'baileys';
 import { Collection } from 'mongoose';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────

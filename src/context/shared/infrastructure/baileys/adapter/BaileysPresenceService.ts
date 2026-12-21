@@ -1,4 +1,4 @@
-import { WASocket } from '@whiskeysockets/baileys';
+import { WASocket } from 'baileys';
 
 import { IPresenceService } from '@shared/domain/whatsapp/IPresenceService';
 import { BaileysError } from '@shared/infrastructure/baileys/adapter/BaileysError';

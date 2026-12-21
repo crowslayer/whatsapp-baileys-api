@@ -1,4 +1,4 @@
-import { GroupMetadata, WASocket } from '@whiskeysockets/baileys';
+import { GroupMetadata, WASocket } from 'baileys';
 
 import { BaileysError } from '@shared/infrastructure/baileys/adapter/BaileysError';
 import { WhatsAppConnectionError } from '@shared/infrastructure/errors/WhatsAppConnectionError';

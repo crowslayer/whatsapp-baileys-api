@@ -1,12 +1,6 @@
-import {
-  Contact,
-  GroupMetadata,
-  GroupParticipant,
-  PresenceData,
-  WACallEvent,
-} from '@whiskeysockets/baileys';
-import { Label } from '@whiskeysockets/baileys/lib/Types/Label';
-import { LabelAssociation } from '@whiskeysockets/baileys/lib/Types/LabelAssociation';
+import { Contact, GroupMetadata, GroupParticipant, PresenceData, WACallEvent } from 'baileys';
+import { Label } from 'baileys/lib/Types/Label';
+import { LabelAssociation } from 'baileys/lib/Types/LabelAssociation';
 
 import { IChat, IChatUpdate } from '@modules/chats/domain/IChat';
 

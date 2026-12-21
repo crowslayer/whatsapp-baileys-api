@@ -1,5 +1,5 @@
 import { Boom } from '@hapi/boom';
-import { DisconnectReason } from '@whiskeysockets/baileys';
+import { DisconnectReason } from 'baileys';
 
 import { DisconnectType } from './types/DisconnectType';
 
