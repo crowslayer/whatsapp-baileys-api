@@ -1,3 +1,27 @@
+## [1.9.0](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.8.0...v1.9.0) (2026-12-21)
+
+### New Features
+
+* **contacts:** add domain models, persistence, and event handlers for WhatsApp contacts ([60eaa13](https://github.com/crowslayer/whatsapp-baileys-api/commit/60eaa13b0eab9632b5554c9b50326e2567962671))
+* **contacts:** add identity mapping support, resolution resolver, and subscriber for contacts ([8907df2](https://github.com/crowslayer/whatsapp-baileys-api/commit/8907df2218fee1829bf3e31a57ef9606fd814259))
+* **groups:** add delete groups command handler and event subscriber ([0b8eecf](https://github.com/crowslayer/whatsapp-baileys-api/commit/0b8eecf8a5548ccefcad8f80d5c202ebe185e9c3))
+* **groups:** add handlers and event subscriber for group participants updates persistence ([b9977c5](https://github.com/crowslayer/whatsapp-baileys-api/commit/b9977c58e019cee45c4e7306c927ff0cfd31101e))
+* **groups:** add handlers and event subscriber for group updates persistence ([fe1398f](https://github.com/crowslayer/whatsapp-baileys-api/commit/fe1398fc0047348c0067cdeba5a6a59135bec39d))
+* **groups:** persist Baileys group upsert and update events ([e3c9de6](https://github.com/crowslayer/whatsapp-baileys-api/commit/e3c9de6d28b90a6558b355992539bca793f77b2c))
+* **groups:** register persist groups and update event subscribers in dependency injection ([2884cb9](https://github.com/crowslayer/whatsapp-baileys-api/commit/2884cb9a562ac2a0fe6a6e8a63de1c384a4e3136))
+* **presence:** add domain types and router handling for WhatsApp presence updates ([c499a8b](https://github.com/crowslayer/whatsapp-baileys-api/commit/c499a8b0fa1ceac638857e01bcd65bc3411aef93))
+
+### Correction of Errors
+
+* **chats:** improve chat updates handling and persistence ([c5c2e5b](https://github.com/crowslayer/whatsapp-baileys-api/commit/c5c2e5b294f1d3f35b7a3b967d32281e6f7ddb36))
+
+### Code Refactoring
+
+* **baileys:** migrate from @whiskeysockets/baileys to baileys and update auth to SQLite ([98c5a7d](https://github.com/crowslayer/whatsapp-baileys-api/commit/98c5a7db2e1cb3a3d77e434a27a92bb7c32e06a7))
+* **chats:** add EraseChatsOnDeleteSubscriber and domain value objects for chat deletion ([5bf693a](https://github.com/crowslayer/whatsapp-baileys-api/commit/5bf693a20d09b4bc9c9d6d3d278a4e314a2637ca))
+* **flows:** specify explicit collection names for flow models ([7fe7d2f](https://github.com/crowslayer/whatsapp-baileys-api/commit/7fe7d2f9e8e0df8362140236abd6e8776b22de94))
+* **persistence:** rename chat and message models to use whatsapp prefix ([bc685a8](https://github.com/crowslayer/whatsapp-baileys-api/commit/bc685a8afb1efe31c0d50a9160c785bd40f8c80b))
+
 ## [1.8.0](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.7.6...v1.8.0) (2026-12-13)
 
 ### New Features
