@@ -1,8 +1,10 @@
 export type BaseMessagePayload = {
   instanceId: string;
-  chatId: string;
   messageId: string;
+  chatId: string;
+  chatIdAlt?: string;
   senderId: string;
+  senderIdAlt?: string;
   timestamp: Date;
 };
 

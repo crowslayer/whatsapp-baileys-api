@@ -98,6 +98,19 @@ export class BaileysProfileService implements IProfileService {
       });
     }
   }
+  /**
+   *  Remueve la imagen del perfil
+   * @param jid string
+   */
+  async removeProfilePicture(jid: string): Promise<void> {
+    try {
+      await this.socket.removeProfilePicture(jid);
+    } catch (error) {
+      throw new WhatsAppConnectionError(`Failed to remove profile picture for instance `, {
+        cause: error,
+      });
+    }
+  }
 
   private isValidJid(jid: string): boolean {
     const isValid =

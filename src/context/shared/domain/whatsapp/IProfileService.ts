@@ -7,4 +7,5 @@ export interface IProfileService {
   updateProfilePicture(jid: string, image: Buffer | { url: string }): Promise<void>;
   updateProfileName(name: string): Promise<void>;
   getBusinessProfile(jid: string): Promise<WABusinessProfile | void>;
+  removeProfilePicture(jid: string): Promise<void>;
 }
