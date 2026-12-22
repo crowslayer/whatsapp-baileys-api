@@ -23,7 +23,7 @@ export class ChatsUpsert {
   private toAggregate(instanceId: string, raw: IChat): ChatAggregate {
     return ChatAggregate.create({
       chatId: ChatId.fromString(raw.chatId),
-      instanceId: InstanceId.fromString(raw.instanceId),
+      instanceId: InstanceId.fromString(instanceId),
       type: ChatType.create(raw.type),
       name: raw.name,
       phoneNumber: raw.phoneNumber,
