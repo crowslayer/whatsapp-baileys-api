@@ -1,14 +1,7 @@
 import { UpdateChatsCommand } from '@modules/chats/application/update/UpdateChatsCommand';
+import { IChatStateUpdate } from '@modules/chats/domain/IChat';
 import { IChatRepository } from '@modules/chats/domain/IChatRepository';
 import { InstanceId } from '@modules/instances/domain/InstanceId';
-
-export interface IChatStateUpdate {
-  chatId: string;
-  unreadCount?: number;
-  isArchived?: boolean;
-  isMuted?: boolean;
-  lastMessageTimestamp?: Date;
-}
 
 export class ChatsUpdater {
   private readonly _chunkSize = 500;

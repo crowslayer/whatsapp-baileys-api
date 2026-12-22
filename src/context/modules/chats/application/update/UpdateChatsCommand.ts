@@ -1,6 +1,6 @@
 import { Command } from '@shared/domain/command/Command';
 
-import { IChatStateUpdate } from '@modules/chats/application/update/ChatsUpdater';
+import { IChatStateUpdate } from '@modules/chats/domain/IChat';
 
 export class UpdateChatsCommand extends Command<void> {
   constructor(

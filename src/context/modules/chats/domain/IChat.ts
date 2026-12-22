@@ -18,3 +18,11 @@ export interface IChat {
  * Solo contiene los campos que cambiaron en esa actualización + chatId obligatorio.
  */
 export type IChatUpdate = Partial<IChat> & { chatId: string };
+
+export interface IChatStateUpdate {
+  chatId: string;
+  unreadCount?: number;
+  isArchived?: boolean;
+  isMuted?: boolean;
+  lastMessageTimestamp?: Date;
+}
