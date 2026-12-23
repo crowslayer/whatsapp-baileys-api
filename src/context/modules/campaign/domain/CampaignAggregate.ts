@@ -22,7 +22,7 @@ export interface ICampaignRecipient {
   jid: string;
   status: RecipientStatus;
   attempts: number;
-  lastError?: string;
+  lastError: string | null;
   retryAt?: Date | null;
 }
 
@@ -73,7 +73,6 @@ export class CampaignAggregate extends AggregateRoot<string> {
     this._instanceId = props.instanceId;
     this._description = props.description;
     this._message = props.message;
-    this._recipients = props.recipients;
     this._status = props.status;
     this._lockedBy = props.lockedBy ?? null;
     this._lockedAt = props.lockedAt ?? null;
@@ -82,6 +81,12 @@ export class CampaignAggregate extends AggregateRoot<string> {
     this._startedAt = props.startedAt;
     this._completedAt = props.completedAt;
     this._cronExpression = props.cronExpression ?? undefined;
+    this._recipients = props.recipients.map((recipient) => ({
+      ...recipient,
+      ...(recipient.retryAt !== undefined && {
+        retryAt: recipient.retryAt ? new Date(recipient.retryAt) : null,
+      }),
+    }));
   }
 
   static create(props: CampaignCreateProps): CampaignAggregate {
@@ -119,7 +124,14 @@ export class CampaignAggregate extends AggregateRoot<string> {
   }
 
   complete(): void {
-    if (this._status !== 'running') return;
+    if (this._status !== 'running') {
+      return;
+    }
+
+    if (!this.canComplete()) {
+      throw new CampaignError('Campaign has pending recipients');
+    }
+
     this._status = 'completed';
   }
 
@@ -151,6 +163,112 @@ export class CampaignAggregate extends AggregateRoot<string> {
     }
   }
 
+  getProgress(): {
+    total: number;
+    sent: number;
+    failed: number;
+    pending: number;
+    percentage: number;
+  } {
+    const total = this.totalRecipients;
+    const sent = this.sentRecipients;
+    const failed = this.failedRecipients;
+    const pending = this.pendingRecipients;
+
+    return {
+      total,
+      sent,
+      failed,
+      pending,
+      percentage: total === 0 ? 0 : Math.round(((sent + failed) / total) * 100),
+    };
+  }
+
+  // ===============================
+  // RECIPIENT SELECTION
+  // ===============================
+
+  findNextNewRecipient(): number {
+    return this._recipients.findIndex(
+      (recipient) => recipient.status === 'pending' && recipient.attempts === 0
+    );
+  }
+
+  findNextRetryRecipient(now: Date = new Date()): number {
+    return this._recipients.findIndex((recipient) => {
+      return (
+        recipient.status === 'pending' &&
+        recipient.attempts > 0 &&
+        recipient.retryAt instanceof Date &&
+        recipient.retryAt.getTime() <= now.getTime()
+      );
+    });
+  }
+
+  hasNewRecipients(): boolean {
+    return this._recipients.some(
+      (recipient) => recipient.status === 'pending' && recipient.attempts === 0
+    );
+  }
+
+  hasPendingRetries(): boolean {
+    return this._recipients.some(
+      (recipient) => recipient.status === 'pending' && recipient.attempts > 0
+    );
+  }
+
+  // ===============================
+  // RECIPIENT RESULT
+  // ===============================
+
+  markRecipientAsSent(index: number): void {
+    const recipient = this.getRecipient(index);
+
+    recipient.status = 'sent';
+    recipient.retryAt = undefined;
+    recipient.lastError = null;
+  }
+
+  recordRecipientFailure(index: number, error: string, retryAt: Date, maxAttempts = 3): void {
+    const recipient = this.getRecipient(index);
+
+    recipient.attempts++;
+    recipient.lastError = error;
+
+    if (recipient.attempts >= maxAttempts) {
+      recipient.status = 'failed';
+      recipient.retryAt = undefined;
+      return;
+    }
+
+    recipient.status = 'pending';
+    recipient.retryAt = retryAt;
+  }
+
+  // ===============================
+  // COMPLETION
+  // ===============================
+
+  canComplete(): boolean {
+    return this._recipients.every(
+      (recipient) => recipient.status === 'sent' || recipient.status === 'failed'
+    );
+  }
+
+  // ===============================
+  // INTERNAL
+  // ===============================
+
+  private getRecipient(index: number): ICampaignRecipient {
+    const recipient = this._recipients[index];
+
+    if (!recipient) {
+      throw new CampaignError('Recipient not found');
+    }
+
+    return recipient;
+  }
+
   get id(): string {
     return this._id;
   }
@@ -180,7 +298,12 @@ export class CampaignAggregate extends AggregateRoot<string> {
   }
 
   get recipients(): ICampaignRecipient[] {
-    return this._recipients;
+    return this._recipients.map((recipient) => ({
+      ...recipient,
+      ...(recipient.retryAt !== undefined && {
+        retryAt: recipient.retryAt ? new Date(recipient.retryAt) : null,
+      }),
+    }));
   }
 
   get lockedBy(): string | null {
@@ -209,6 +332,22 @@ export class CampaignAggregate extends AggregateRoot<string> {
 
   get cronExpression(): string | undefined {
     return this._cronExpression;
+  }
+
+  get totalRecipients(): number {
+    return this._recipients.length;
+  }
+
+  get sentRecipients(): number {
+    return this._recipients.filter((r) => r.status === 'sent').length;
+  }
+
+  get failedRecipients(): number {
+    return this._recipients.filter((r) => r.status === 'failed').length;
+  }
+
+  get pendingRecipients(): number {
+    return this._recipients.filter((r) => r.status === 'pending').length;
   }
 
   protected validate(): void {

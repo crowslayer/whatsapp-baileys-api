@@ -6,10 +6,14 @@ import { ILogger } from '@shared/domain/Logger';
 import { InstanceRateLimiterFactory } from '@modules/campaign/application/processor/InstanceRateLimiterFactory';
 import { CampaignAggregate } from '@modules/campaign/domain/CampaignAggregate';
 import { ICampaignRepository } from '@modules/campaign/domain/ICampaignRepository';
+import { IWorker } from '@modules/campaign/domain/IWorker';
 import { CampaignDispatcher } from '@modules/campaign/infrastructure/dispatchers/CampaignDispatcher';
 import { IConnectionEventBus } from '@modules/instances/domain/IConnectionEventBus';
 
-export class CampaignProcessor {
+export class CampaignProcessor implements IWorker {
+  private _running: boolean = false;
+  private _workerId?: string;
+
   constructor(
     private readonly repository: ICampaignRepository,
     private readonly orchestrator: MessageOrchestrator,
@@ -19,34 +23,52 @@ export class CampaignProcessor {
     private readonly logger: ILogger
   ) {}
 
-  async run(workerId: string): Promise<void> {
+  async start(workerId: string): Promise<void> {
+    if (this._running) return;
+
+    this._running = true;
+    this._workerId = workerId;
+
     this.logger.info({ event: 'WORKER.START', workerId });
 
-    while (true) {
-      const campaign = await this.dispatcher.pick(workerId);
-
-      if (!campaign) {
-        await this.sleep(2000);
-        continue;
-      }
-
+    while (this._running) {
       try {
+        const campaign = await this.dispatcher.pick(workerId);
+
+        if (!campaign) {
+          await this.sleep(2000);
+          continue;
+        }
         await this.executeCampaign(campaign, workerId);
       } catch (error) {
         this.logger.error({ event: 'WORKER.ERROR', error });
+        await this.sleep(2000);
       }
     }
+    this.logger.info({
+      event: 'WORKER.STOPPED',
+      workerId,
+    });
+  }
+
+  async stop(): Promise<void> {
+    this._running = false;
+
+    this.logger.info({
+      event: 'WORKER.STOP.REQUESTED',
+      workerId: this._workerId,
+    });
   }
 
   // eslint-disable-next-line
   private async executeCampaign(campaign: CampaignAggregate, workerId: string): Promise<void> {
     const limiter = this.limiterFactory.get(campaign.instanceId.value);
 
-    let success = 0;
-    let failed = 0;
+    const success = 0;
+    const failed = 0;
     const total = campaign.recipients.length;
 
-    while (true) {
+    while (this._running) {
       const fresh = await this.repository.findById(campaign.campaignId);
 
       // pérdida de lock
@@ -61,9 +83,9 @@ export class CampaignProcessor {
         return;
       }
 
-      const index = this.findNextRecipient(fresh);
+      const index = fresh.findNextNewRecipient();
 
-      if (index === -1) break;
+      if (index === -1) return;
 
       const recipient = fresh.recipients[index];
 
@@ -72,11 +94,7 @@ export class CampaignProcessor {
 
         await this.orchestrator.send(fresh.instanceId.value, recipient.jid, fresh.message.value);
 
-        await this.repository.updateProgress(fresh.campaignId, index, {
-          ...recipient,
-          status: 'sent',
-          retryAt: null,
-        });
+        fresh.markRecipientAsSent(index);
         // this.eventBus.emit|({
         //   type: 'campaign.message.sent',
         //   payload: {
@@ -84,34 +102,14 @@ export class CampaignProcessor {
         //     jid
         //   }
         // });
-        success++;
       } catch (error) {
-        let errorMessage = '';
-        if (error instanceof Error) {
-          errorMessage = error.message;
-        }
+        const retryAt = new Date(Date.now() + this.getRetryDelay(recipient.attempts + 1));
 
-        const attempts = (recipient.attempts ?? 0) + 1;
-
-        const retryAt = new Date(Date.now() + this.getRetryDelay(attempts));
-        if (attempts >= 3) {
-          await this.repository.updateProgress(fresh.campaignId, index, {
-            ...recipient,
-            status: 'failed',
-            attempts,
-            lastError: errorMessage,
-          });
-
-          failed++;
-        } else {
-          await this.repository.updateProgress(fresh.campaignId, index, {
-            ...recipient,
-            status: 'pending',
-            attempts,
-            lastError: errorMessage,
-            retryAt,
-          });
-        }
+        fresh.recordRecipientFailure(
+          index,
+          error instanceof Error ? error.message : 'Unknown error',
+          retryAt
+        );
       }
       this.eventBus.emit('campaignProgress', {
         campaignId: campaign.id,
@@ -119,6 +117,7 @@ export class CampaignProcessor {
         failed,
         total,
       });
+      await this.repository.save(fresh);
       // heartbeat del lock
       await this.repository.extendLock(fresh.campaignId, workerId);
 

@@ -10,19 +10,26 @@ describe('CampaignCreator', () => {
 
   it('creates and saves a campaign with pending recipients', async () => {
     // Arrange
-    const repository = { save: vi.fn().mockResolvedValue(undefined) } as unknown as ICampaignRepository;
+    const repository = {
+      save: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ICampaignRepository;
     const creator = new CampaignCreator(repository);
 
     // Act
     await creator.execute({
-      instanceId: '0198f0f7-2a3b-7c4d-8e5f-6a7b8c9d0e2f', name: 'Launch',
-      description: 'First campaign', message: 'Hello', numbers: ['123@s.whatsapp.net'],
+      instanceId: '0198f0f7-2a3b-7c4d-8e5f-6a7b8c9d0e2f',
+      name: 'Launch',
+      description: 'First campaign',
+      message: 'Hello',
+      numbers: ['123@s.whatsapp.net'],
     });
 
     // Assert
     expect(repository.save).toHaveBeenCalledOnce();
     const aggregate = vi.mocked(repository.save).mock.calls[0]?.[0];
     expect(aggregate).toBeInstanceOf(CampaignAggregate);
-    expect(aggregate?.recipients).toEqual([{ jid: '123@s.whatsapp.net', status: 'pending', attempts: 0 }]);
+    expect(aggregate?.recipients).toEqual([
+      { jid: '123@s.whatsapp.net', status: 'pending', attempts: 0, lastError: null },
+    ]);
   });
 });

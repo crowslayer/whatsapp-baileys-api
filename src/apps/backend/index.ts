@@ -1,8 +1,11 @@
 import http from 'http';
+import os from 'node:os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 import dotenv from 'dotenv';
+import { ContainerBuilder } from 'node-dependency-injection';
+
 dotenv.config();
 
 import { getContainer } from '@apps/backend/dependency-injection';
@@ -15,7 +18,10 @@ import { IRuntimeManager } from '@shared/domain/whatsapp/IRuntimeManager';
 import { EventSubscribers } from '@shared/infrastructure/event-bus/EventSubscribers';
 import { IDatabaseConnection } from '@shared/infrastructure/persistence/IDatabaseConnection';
 
+import { IWorker } from '@modules/campaign/domain/IWorker';
+
 import { IConfig } from './config';
+
 // eslint-disable-next-line
 async function bootstrap(): Promise<void> {
   try {
@@ -69,21 +75,31 @@ async function bootstrap(): Promise<void> {
     );
 
     socketGateway.init();
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
 
-    server.listen(config.api.port, () => {
-      logger.info('Server + WebSocket running');
-      logger.info('Whatsapp api-rest baileys');
-      logger.info(`Version: ${config.api.version}`);
-      logger.info(`Environment: ${config.environment}`);
-      logger.info(`Port: ${config.api.port}`);
-      logger.info(
-        `API: http://localhost:${config.api.port}/${config.api.path}/${config.api.version}`
-      );
+      server.listen(config.api.port, () => {
+        logger.info('Server + WebSocket running');
+        logger.info('Whatsapp api-rest baileys');
+        logger.info(`Version: ${config.api.version}`);
+        logger.info(`Environment: ${config.environment}`);
+        logger.info(`Port: ${config.api.port}`);
+        logger.info(
+          `API: http://localhost:${config.api.port}/${config.api.path}/${config.api.version}`
+        );
+        resolve();
+      });
     });
     // =============================================
     //  Server with Socket
     // =============================================
+    // =============================================
+    //  Workers
+    // =============================================
+    const workerId = `${os.hostname()}-${process.pid}`;
 
+    await startCampaignWorkers(container, workerId);
+    logger.info('Campaign system running...');
     // =============================================
     //  Server
     // =============================================
@@ -132,6 +148,22 @@ async function bootstrap(): Promise<void> {
     console.error('Failed to start application:', error);
     process.exit(1);
   }
+}
+
+async function startCampaignWorkers(container: ContainerBuilder, workerId: string): Promise<void> {
+  const campaignProcessor = container.get<IWorker>(
+    'application.campaign.processor.campaign_process'
+  );
+
+  const campaignRetryWorker = container.get<IWorker>(
+    'application.campaign.processor.campaign_retry_worker'
+  );
+
+  const campaignScheduler = container.get('application.campaign.processor.campaign_scheduler');
+
+  await campaignProcessor.start(workerId);
+  await campaignRetryWorker.start(`${workerId}-retry`);
+  await campaignScheduler.run();
 }
 
 bootstrap();

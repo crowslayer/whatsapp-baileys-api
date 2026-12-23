@@ -26,6 +26,7 @@ export class CampaignCreator {
         jid,
         status: 'pending',
         attempts: 0,
+        lastError: null,
       })),
     });
 

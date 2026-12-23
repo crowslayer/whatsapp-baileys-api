@@ -1,11 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InstanceId } from '@modules/instances/domain/InstanceId';
 
 import {
   CampaignAggregate,
-  ICampaignRecipient,
   ICampaignProps,
+  ICampaignRecipient,
 } from '@modules/campaign/domain/CampaignAggregate';
 import { CampaignError } from '@modules/campaign/domain/CampaignError';
 import { CampaignId } from '@modules/campaign/domain/CampaignId';
@@ -161,7 +161,9 @@ describe('CampaignAggregate', () => {
     });
 
     it('should not validate the recipients limit when restoring', () => {
-      const campaign = CampaignAggregate.restore(buildRestoreProps({ recipients: buildRecipients(5000) }));
+      const campaign = CampaignAggregate.restore(
+        buildRestoreProps({ recipients: buildRecipients(5000) })
+      );
 
       expect(campaign.recipients).toHaveLength(5000);
     });
@@ -225,7 +227,19 @@ describe('CampaignAggregate', () => {
 
   describe('complete', () => {
     it('should move a running campaign to completed', () => {
-      const campaign = CampaignAggregate.restore(buildRestoreProps({ status: 'running' }));
+      const campaign = CampaignAggregate.restore(
+        buildRestoreProps({
+          status: 'running',
+          recipients: [
+            {
+              jid: JID,
+              status: 'sent',
+              attempts: 0,
+              lastError: null,
+            },
+          ],
+        })
+      );
 
       campaign.complete();
 

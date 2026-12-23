@@ -7,10 +7,14 @@ import { ILogger } from '@shared/domain/Logger';
 import { InstanceRateLimiterFactory } from '@modules/campaign/application/processor/InstanceRateLimiterFactory';
 import { CampaignAggregate } from '@modules/campaign/domain/CampaignAggregate';
 import { ICampaignRepository } from '@modules/campaign/domain/ICampaignRepository';
+import { IWorker } from '@modules/campaign/domain/IWorker';
 import { CampaignDispatcher } from '@modules/campaign/infrastructure/dispatchers/CampaignDispatcher';
 import { IConnectionEventBus } from '@modules/instances/domain/IConnectionEventBus';
 
-export class CampaignRetryWorker {
+export class CampaignRetryWorker implements IWorker {
+  private _running: boolean = false;
+  private _workerId?: string;
+
   constructor(
     private readonly repository: ICampaignRepository,
     private readonly orchestrator: MessageOrchestrator,
@@ -20,17 +24,21 @@ export class CampaignRetryWorker {
     private readonly logger: ILogger
   ) {}
 
-  async run(workerId: string): Promise<void> {
+  async start(workerId: string): Promise<void> {
+    if (this._running) return;
+
+    this._running = true;
+    this._workerId = workerId;
+
     this.logger.info({ event: 'WORKER.START', workerId });
 
-    while (true) {
+    while (this._running) {
       const campaign = await this.dispatcher.pick(workerId);
 
       if (!campaign) {
         await delay(3000);
         continue;
       }
-
       try {
         await this.processCampaign(campaign, workerId);
       } catch (error) {
@@ -42,6 +50,17 @@ export class CampaignRetryWorker {
         await this.repository.releaseLock(campaign.campaignId, workerId);
       }
     }
+  }
+
+  async stop(): Promise<void> {
+    if (!this._running) return;
+
+    this.logger.info({
+      event: 'WORKER.STOP.REQUESTED',
+      workerId: this._workerId,
+    });
+
+    this._running = false;
   }
 
   // ===============================
@@ -73,7 +92,7 @@ export class CampaignRetryWorker {
         return;
       }
 
-      const index = this.findNextRecipient(fresh);
+      const index = fresh.findNextRetryRecipient();
 
       // campaña terminada
       if (index === -1) break;
@@ -124,7 +143,7 @@ export class CampaignRetryWorker {
         campaignId: campaign.id,
         sent: success,
         failed,
-        total: success + failed,
+        total: fresh.recipients.length,
       });
       // heartbeat del lock
       await this.repository.extendLock(fresh.campaignId, workerId);
@@ -154,17 +173,6 @@ export class CampaignRetryWorker {
       success,
       failed,
       total: campaign.recipients.length,
-    });
-  }
-
-  private findNextRecipient(campaign: CampaignAggregate): number {
-    const now = Date.now();
-
-    return campaign.recipients.findIndex((r) => {
-      const isPending = r.status === 'pending';
-      const canRetry = !r.retryAt || r.retryAt.getTime() <= now;
-
-      return isPending && canRetry;
     });
   }
 
