@@ -9,10 +9,8 @@ import { ConnectInstanceCommand } from '@modules/instances/application/connect/C
 type ConnectInstanceRequest = IHttpRequest & {
   params: { instanceId: string };
   body: {
-    instance: {
-      phoneNumber?: string;
-      usePairingCode?: boolean;
-    };
+    phoneNumber?: string;
+    usePairingCode?: boolean;
   };
 };
 
@@ -20,7 +18,7 @@ export class ConnectInstanceController implements IController {
   constructor(private readonly commandBus: ICommandBus) {}
 
   async handle(req: ConnectInstanceRequest): Promise<HttpResponse<null>> {
-    const { usePairingCode, phoneNumber } = req.body.instance;
+    const { usePairingCode, phoneNumber } = req.body;
     const { instanceId } = req.params;
 
     const command = new ConnectInstanceCommand(instanceId, usePairingCode, phoneNumber);
