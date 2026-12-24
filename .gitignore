@@ -37,6 +37,10 @@ logs/
 #IA
 .agents/
 skills-lock.json
+.claude/
+.codex/
+.opencode/
+claude.md
 
 
 # OS
@@ -50,3 +54,6 @@ coverage/
 # Temporary files
 tmp/
 temp/
+#graphify
+graphify-out/
+.graphifyignore

@@ -7,16 +7,18 @@ describe('MongoCampaignReadRepository', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.restoreAllMocks());
 
-  it('calculates rounded progress from aggregate counts', async () => {
+  it('calculates rounded progress from processed recipients, matching the aggregate', async () => {
     // Arrange
-    vi.spyOn(CampaignModel, 'aggregate').mockResolvedValue([{ total: 3, sent: 2 }] as never);
+    vi.spyOn(CampaignModel, 'aggregate').mockResolvedValue([
+      { total: 4, sent: 2, failed: 1 },
+    ] as never);
     const repository = new MongoCampaignReadRepository();
 
     // Act
     const progress = await repository.getProgress('campaign-1');
 
     // Assert
-    expect(progress).toBe(67);
+    expect(progress).toBe(75);
   });
 
   it('returns zero progress when there are no recipients', async () => {

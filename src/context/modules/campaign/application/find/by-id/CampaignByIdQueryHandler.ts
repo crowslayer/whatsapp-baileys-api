@@ -1,4 +1,3 @@
-import { DomainError } from '@shared/domain/error/DomainError';
 import { IQueryHandler } from '@shared/domain/query/QueryHandler';
 
 import { CampaignResponse } from '@modules/campaign/application/CampaignResponse';
@@ -18,17 +17,10 @@ export class CampaignByIdQueryHandler implements IQueryHandler<
   }
 
   async handle(query: CampaignByIdQuery): Promise<CampaignResponse<CampaignReadModel>> {
-    try {
-      const document = await this.useCase.execute(query.campaignId);
-      if (!document) {
-        throw new CampaignNotFoundError('Campaign not found');
-      }
-      return CampaignResponse.create(document);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw error;
-      }
-      throw error;
+    const document = await this.useCase.execute(query.campaignId);
+    if (!document) {
+      throw new CampaignNotFoundError('Campaign not found');
     }
+    return CampaignResponse.create(document);
   }
 }

@@ -41,16 +41,16 @@ const CampaignSchema = new Schema<ICampaignDocument>(
       type: String,
       required: true,
       trim: true,
-      min: 4,
-      maxlength: 100,
+      minlength: 2,
+      maxlength: 50,
     },
 
     description: {
       type: String,
       required: true,
       trim: true,
-      min: 10,
-      maxlength: 200,
+      minlength: 2,
+      maxlength: 150,
     },
 
     status: {
@@ -71,14 +71,16 @@ const CampaignSchema = new Schema<ICampaignDocument>(
     recipients: {
       type: [
         {
-          jid: String,
+          jid: { type: String, required: true },
           status: {
             type: String,
+            required: true,
             enum: ['pending', 'sent', 'failed'],
+            default: 'pending',
           },
-          attempts: { type: Number, default: 0 },
-          lastError: String,
-          retryAt: Date,
+          attempts: { type: Number, default: 0, min: 0 },
+          lastError: { type: String, default: null },
+          retryAt: { type: Date, default: null },
         },
       ],
       default: [],

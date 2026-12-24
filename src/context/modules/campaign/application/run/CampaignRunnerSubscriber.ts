@@ -20,8 +20,10 @@ export class CampaignRunnerSubscriber implements IEventSubscriber<CampaignInitia
     const data = event.payload;
 
     const workerId = data.workerId;
-    this.runner.execute(workerId);
-    this.retryer.execute(workerId);
-    await this.scheduler.run();
+    await Promise.all([
+      this.runner.execute(workerId),
+      this.retryer.execute(workerId),
+      this.scheduler.start(workerId),
+    ]);
   }
 }

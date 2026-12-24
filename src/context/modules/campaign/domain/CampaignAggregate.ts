@@ -47,7 +47,7 @@ export interface ICampaignProps {
 
 type CampaignCreateProps = Omit<
   ICampaignProps,
-  'campaignId' | 'status' | 'currentIndex' | 'lockedAt' | 'lockExpiresAt' | 'lockedBy'
+  'campaignId' | 'status' | 'lockedAt' | 'lockExpiresAt' | 'lockedBy'
 >;
 
 export class CampaignAggregate extends AggregateRoot<string> {
@@ -81,12 +81,7 @@ export class CampaignAggregate extends AggregateRoot<string> {
     this._startedAt = props.startedAt;
     this._completedAt = props.completedAt;
     this._cronExpression = props.cronExpression ?? undefined;
-    this._recipients = props.recipients.map((recipient) => ({
-      ...recipient,
-      ...(recipient.retryAt !== undefined && {
-        retryAt: recipient.retryAt ? new Date(recipient.retryAt) : null,
-      }),
-    }));
+    this._recipients = props.recipients.map((recipient) => this.cloneRecipient(recipient));
   }
 
   static create(props: CampaignCreateProps): CampaignAggregate {
@@ -158,8 +153,8 @@ export class CampaignAggregate extends AggregateRoot<string> {
     if (props.message && !this._message.equals(props.message)) {
       this._message = props.message;
     }
-    if (props.recipients && Array.isArray(props.recipients)) {
-      this._recipients = props.recipients;
+    if (Array.isArray(props.recipients)) {
+      this.setRecipients(props.recipients);
     }
   }
 
@@ -259,6 +254,20 @@ export class CampaignAggregate extends AggregateRoot<string> {
   // INTERNAL
   // ===============================
 
+  private setRecipients(recipients: ICampaignRecipient[]): void {
+    this._recipients = recipients.map((recipient) => this.cloneRecipient(recipient));
+    this.validate();
+  }
+
+  private cloneRecipient(recipient: ICampaignRecipient): ICampaignRecipient {
+    return {
+      ...recipient,
+      ...(recipient.retryAt !== undefined && {
+        retryAt: recipient.retryAt ? new Date(recipient.retryAt) : null,
+      }),
+    };
+  }
+
   private getRecipient(index: number): ICampaignRecipient {
     const recipient = this._recipients[index];
 
@@ -352,7 +361,7 @@ export class CampaignAggregate extends AggregateRoot<string> {
 
   protected validate(): void {
     if (this._recipients.length >= 5000) {
-      throw new CampaignError('Recipientes must be minus to 50000');
+      throw new CampaignError('Recipients must be fewer than 5000');
     }
   }
 }

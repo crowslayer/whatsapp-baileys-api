@@ -18,7 +18,9 @@ describe('CampaignRetryWorker', () => {
 
   it('waits for retry work when no campaign is available', async () => {
     // Arrange
-    const dispatcher = { pick: vi.fn().mockResolvedValue(null) } as unknown as CampaignDispatcher;
+    const dispatcher = {
+      pickRetry: vi.fn().mockResolvedValue(null),
+    } as unknown as CampaignDispatcher;
     const logger = { info: vi.fn(), error: vi.fn() } as unknown as ILogger;
     const worker = new CampaignRetryWorker(
       {} as ICampaignRepository,
@@ -31,7 +33,7 @@ describe('CampaignRetryWorker', () => {
 
     // Act & Assert
     await expect(worker.start('worker-1')).rejects.toThrow('stop worker');
-    expect(dispatcher.pick).toHaveBeenCalledWith('worker-1');
-    expect(logger.info).toHaveBeenCalledWith({ event: 'WORKER.START', workerId: 'worker-1' });
+    expect(dispatcher.pickRetry).toHaveBeenCalledWith('worker-1');
+    expect(logger.info).toHaveBeenCalledWith({ event: 'WORKER.RETRY.START', workerId: 'worker-1' });
   });
 });

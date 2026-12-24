@@ -13,7 +13,7 @@ export class CampaignName extends StringValueObject {
   private isNotEmpty(value: string): void {
     if (value === '') {
       throw new ValidationError([
-        { field: 'name', message: 'El nombre de departmento no debe ser vacio' },
+        { field: 'name', message: 'El nombre de la campaña no debe ser vacio' },
       ]);
     }
   }
@@ -21,12 +21,12 @@ export class CampaignName extends StringValueObject {
   private lengthIsFurtherOrLessThat(value: string): void {
     if (value.length < 2) {
       throw new ValidationError([
-        { field: 'name', message: 'El nombre de departmento debe tener minimo 2 caracteres' },
+        { field: 'name', message: 'El nombre de la campaña debe tener minimo 2 caracteres' },
       ]);
     }
     if (value.length > 50) {
       throw new ValidationError([
-        { field: 'name', message: 'El nombre de departmento debe tener maximo 50 caracteres' },
+        { field: 'name', message: 'El nombre de la campaña debe tener maximo 50 caracteres' },
       ]);
     }
   }

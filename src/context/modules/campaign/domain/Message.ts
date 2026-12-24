@@ -12,21 +12,19 @@ export class Message extends StringValueObject {
 
   private isNotEmpty(value: string): void {
     if (value === '') {
-      throw new ValidationError([
-        { field: 'description', message: 'La descripcion no debe ser vacio' },
-      ]);
+      throw new ValidationError([{ field: 'message', message: 'El mensaje no debe ser vacio' }]);
     }
   }
 
   private lengthIsFurtherOrLessThat(value: string): void {
     if (value.length < 2) {
       throw new ValidationError([
-        { field: 'message', message: 'El mens0aje debe tener minimo 2 caracteres' },
+        { field: 'message', message: 'El mensaje debe tener minimo 2 caracteres' },
       ]);
     }
     if (value.length > 1000) {
       throw new ValidationError([
-        { field: 'message', message: 'El mensage debe tener maximo 1000 caracteres' },
+        { field: 'message', message: 'El mensaje debe tener maximo 1000 caracteres' },
       ]);
     }
   }

@@ -4,13 +4,10 @@ import { MessageOrchestrator } from '@shared/application/services/MessageOrchest
 import { ILogger } from '@shared/domain/Logger';
 import { IRuntimeManager } from '@shared/domain/whatsapp/IRuntimeManager';
 import { normalizeBulk } from '@shared/infrastructure/utils/normalizeBulk';
-import { PhoneNormalizer } from '@shared/infrastructure/utils/PhoneNormalizer';
 
 import { ICampaignRequest, ICampaignResult } from '@modules/campaign/domain/ICampaignRequest';
 
 export class CampaignService {
-  private _normalizer = new PhoneNormalizer('MX');
-
   constructor(
     private readonly runtimeManager: IRuntimeManager,
     private readonly orchestrator: MessageOrchestrator,

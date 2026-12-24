@@ -21,14 +21,14 @@ const numbersSchema: Schema = {
     in: ['body'],
     exists: { errorMessage: 'numbers is required for campaign' },
     isArray: {
-      options: { min: 1, max: 5000 },
-      errorMessage: 'At least one participant required and maximun 5000',
+      options: { min: 1, max: 4999 },
+      errorMessage: 'At least one participant required and maximum 4999',
     },
   },
   'numbers.*': {
     isString: { errorMessage: 'participant must be string' },
     trim: true,
-    matches: { options: [/^\+?\d{10,15}$/], errorMessage: 'numbers not foud or malformed' },
+    matches: { options: [/^\+?\d{10,15}$/], errorMessage: 'numbers not found or malformed' },
   },
 };
 
@@ -40,8 +40,8 @@ const nameSchema: Schema = {
     trim: true,
     notEmpty: { errorMessage: 'Name is required' },
     isLength: {
-      options: { min: 1, max: 100 },
-      errorMessage: 'name must be between 1 and 100 characters',
+      options: { min: 2, max: 50 },
+      errorMessage: 'name must be between 2 and 50 characters',
     },
   },
 };
@@ -54,8 +54,8 @@ const descriptionSchema: Schema = {
     trim: true,
     notEmpty: { errorMessage: 'description is required' },
     isLength: {
-      options: { min: 1, max: 200 },
-      errorMessage: 'description must be between 1 and 200 characters',
+      options: { min: 2, max: 150 },
+      errorMessage: 'description must be between 2 and 150 characters',
     },
   },
 };
@@ -68,8 +68,8 @@ const messageSchema: Schema = {
     trim: true,
     notEmpty: { errorMessage: 'message is required' },
     isLength: {
-      options: { min: 1, max: 1000 },
-      errorMessage: 'the message must be between 1 and 1000 characters',
+      options: { min: 2, max: 1000 },
+      errorMessage: 'the message must be between 2 and 1000 characters',
     },
   },
 };

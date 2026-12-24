@@ -30,15 +30,15 @@ describe('campaignSchema', () => {
     expect(schema.instanceId.isUUID).toEqual({ errorMessage: 'Invalid id' });
   });
 
-  it('requires at least one and at most 5000 participants', () => {
+  it('requires at least one and at most 4999 participants', () => {
     const schema = asRecord(createCampaignSchema);
 
     expect(schema.numbers.exists).toEqual({
       errorMessage: 'numbers is required for campaign',
     });
     expect(schema.numbers.isArray).toEqual({
-      options: { min: 1, max: 5000 },
-      errorMessage: 'At least one participant required and maximun 5000',
+      options: { min: 1, max: 4999 },
+      errorMessage: 'At least one participant required and maximum 4999',
     });
   });
 
@@ -47,7 +47,7 @@ describe('campaignSchema', () => {
 
     expect(schema['numbers.*'].matches).toEqual({
       options: [/^\+?\d{10,15}$/],
-      errorMessage: 'numbers not foud or malformed',
+      errorMessage: 'numbers not found or malformed',
     });
   });
 
@@ -55,8 +55,8 @@ describe('campaignSchema', () => {
     const schema = asRecord(createCampaignSchema);
 
     expect(schema.name.isLength).toEqual({
-      options: { min: 1, max: 100 },
-      errorMessage: 'name must be between 1 and 100 characters',
+      options: { min: 2, max: 50 },
+      errorMessage: 'name must be between 2 and 50 characters',
     });
   });
 
@@ -64,8 +64,8 @@ describe('campaignSchema', () => {
     const schema = asRecord(createCampaignSchema);
 
     expect(schema.description.isLength).toEqual({
-      options: { min: 1, max: 200 },
-      errorMessage: 'description must be between 1 and 200 characters',
+      options: { min: 2, max: 150 },
+      errorMessage: 'description must be between 2 and 150 characters',
     });
   });
 
@@ -73,8 +73,8 @@ describe('campaignSchema', () => {
     const schema = asRecord(createCampaignSchema);
 
     expect(schema.message.isLength).toEqual({
-      options: { min: 1, max: 1000 },
-      errorMessage: 'the message must be between 1 and 1000 characters',
+      options: { min: 2, max: 1000 },
+      errorMessage: 'the message must be between 2 and 1000 characters',
     });
   });
 

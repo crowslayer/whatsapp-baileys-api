@@ -98,7 +98,7 @@ async function bootstrap(): Promise<void> {
     // =============================================
     const workerId = `${os.hostname()}-${process.pid}`;
 
-    await startCampaignWorkers(container, workerId);
+    const stopCampaignWorkers = startCampaignWorkers(container, workerId, logger);
     logger.info('Campaign system running...');
     // =============================================
     //  Server
@@ -128,6 +128,7 @@ async function bootstrap(): Promise<void> {
         });
       });
 
+      await stopCampaignWorkers();
       await mongoConnection.disconnect();
       socketGateway.close();
       process.exit(0);
@@ -150,7 +151,11 @@ async function bootstrap(): Promise<void> {
   }
 }
 
-async function startCampaignWorkers(container: ContainerBuilder, workerId: string): Promise<void> {
+function startCampaignWorkers(
+  container: ContainerBuilder,
+  workerId: string,
+  logger: ILogger
+): () => Promise<void> {
   const campaignProcessor = container.get<IWorker>(
     'application.campaign.processor.campaign_process'
   );
@@ -159,11 +164,29 @@ async function startCampaignWorkers(container: ContainerBuilder, workerId: strin
     'application.campaign.processor.campaign_retry_worker'
   );
 
-  const campaignScheduler = container.get('application.campaign.processor.campaign_scheduler');
+  const campaignScheduler = container.get<IWorker>(
+    'application.campaign.processor.campaign_scheduler'
+  );
 
-  await campaignProcessor.start(workerId);
-  await campaignRetryWorker.start(`${workerId}-retry`);
-  await campaignScheduler.run();
+  void Promise.allSettled([
+    campaignProcessor.start(workerId),
+    campaignRetryWorker.start(`${workerId}-retry`),
+    campaignScheduler.start(workerId),
+  ]).then((results) => {
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        logger.fatal(result.reason as Error);
+      }
+    }
+  });
+
+  return async () => {
+    await Promise.allSettled([
+      campaignProcessor.stop(),
+      campaignRetryWorker.stop(),
+      Promise.resolve(campaignScheduler.stop()),
+    ]);
+  };
 }
 
 bootstrap();

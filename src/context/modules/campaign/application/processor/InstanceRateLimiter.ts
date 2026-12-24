@@ -1,4 +1,4 @@
-import { setTimeout } from 'node:timers/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export class InstanceRateLimiter {
   private _sentTimestamps: number[] = [];
@@ -12,7 +12,7 @@ export class InstanceRateLimiter {
     while (true) {
       const now = Date.now();
 
-      // limpiar ventanas
+      // limpiar ventana de hora
       this._sentTimestamps = this._sentTimestamps.filter((t) => now - t < 60 * 60 * 1000);
 
       const lastMinute = this._sentTimestamps.filter((t) => now - t < 60 * 1000);
@@ -22,11 +22,7 @@ export class InstanceRateLimiter {
         return;
       }
 
-      await this.sleep(1000);
+      await delay(1000);
     }
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((r) => setTimeout(ms, r));
   }
 }

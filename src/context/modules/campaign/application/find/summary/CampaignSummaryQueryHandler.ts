@@ -1,4 +1,3 @@
-import { DomainError } from '@shared/domain/error/DomainError';
 import { IQueryHandler } from '@shared/domain/query/QueryHandler';
 
 import { CampaignResponse } from '@modules/campaign/application/CampaignResponse';
@@ -18,19 +17,12 @@ export class CampaignSummaryQueryHandler implements IQueryHandler<
   }
 
   async handle(query: CampaignSummaryQuery): Promise<CampaignResponse<CampaignReadModel>> {
-    try {
-      const item = await this.useCase.execute(query.campaignId);
+    const item = await this.useCase.execute(query.campaignId);
 
-      if (!item) {
-        throw new CampaignNotFoundError('Campaign Summary not found');
-      }
-
-      return CampaignResponse.create<CampaignReadModel>(item);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw error;
-      }
-      throw error;
+    if (!item) {
+      throw new CampaignNotFoundError('Campaign Summary not found');
     }
+
+    return CampaignResponse.create<CampaignReadModel>(item);
   }
 }

@@ -1,3 +1,4 @@
+import { toPendingRecipients } from '@modules/campaign/application/CampaignRecipients';
 import { CampaignAggregate } from '@modules/campaign/domain/CampaignAggregate';
 import { CampaignName } from '@modules/campaign/domain/CampaignName';
 import { Description } from '@modules/campaign/domain/Description';
@@ -22,12 +23,7 @@ export class CampaignCreator {
       name: CampaignName.create(props.name),
       description: Description.create(props.description),
       message: Message.create(props.message),
-      recipients: props.numbers.map((jid) => ({
-        jid,
-        status: 'pending',
-        attempts: 0,
-        lastError: null,
-      })),
+      recipients: toPendingRecipients(props.numbers),
     });
 
     await this.repository.save(aggregate);

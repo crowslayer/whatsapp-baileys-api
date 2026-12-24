@@ -18,7 +18,7 @@ describe('CampaignProcessor', () => {
 
   it('waits for the next campaign when the dispatcher has no work', async () => {
     // Arrange
-    const dispatcher = { pick: vi.fn().mockResolvedValue(null) } as unknown as CampaignDispatcher;
+    const dispatcher = { pickNew: vi.fn().mockResolvedValue(null) } as unknown as CampaignDispatcher;
     const logger = { info: vi.fn(), error: vi.fn() } as unknown as ILogger;
     const processor = new CampaignProcessor(
       {} as ICampaignRepository,
@@ -31,7 +31,7 @@ describe('CampaignProcessor', () => {
 
     // Act & Assert
     await expect(processor.start('worker-1')).rejects.toThrow('stop worker');
-    expect(dispatcher.pick).toHaveBeenCalledWith('worker-1');
+    expect(dispatcher.pickNew).toHaveBeenCalledWith('worker-1');
     expect(logger.info).toHaveBeenCalledWith({ event: 'WORKER.START', workerId: 'worker-1' });
   });
 });

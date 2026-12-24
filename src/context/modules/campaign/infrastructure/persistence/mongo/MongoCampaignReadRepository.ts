@@ -7,19 +7,55 @@ import {
 } from '@modules/campaign/domain/ICampaignReadRepository';
 import { CampaignModel } from '@modules/campaign/infrastructure/persistence/mongo/CampaignModel';
 
+const RECIPIENTS_FIELD = '$recipients';
+const RECIPIENT_STATUS = { sent: 'sent', failed: 'failed', pending: 'pending' } as const;
+
+const countByRecipientStatus = (status: string): Record<string, unknown> => ({
+  $size: {
+    $filter: {
+      input: RECIPIENTS_FIELD,
+      as: 'r',
+      cond: { $eq: ['$$r.status', status] },
+    },
+  },
+});
+
+const campaignProjection = {
+  $project: {
+    campaignId: 1,
+    instanceId: 1,
+    name: 1,
+    description: 1,
+    message: 1,
+    status: 1,
+    scheduledAt: 1,
+    startedAt: 1,
+    completedAt: 1,
+    createdAt: 1,
+    total: { $size: RECIPIENTS_FIELD },
+    sent: countByRecipientStatus(RECIPIENT_STATUS.sent),
+    failed: countByRecipientStatus(RECIPIENT_STATUS.failed),
+    pending: countByRecipientStatus(RECIPIENT_STATUS.pending),
+  },
+};
+
 export class MongoCampaignReadRepository
   extends MongoRepository
   implements ICampaignReadRepository
 {
   async getById(campaignId: string): Promise<CampaignReadModel | null> {
     try {
-      const document = await CampaignModel.findOne({ campaignId }).lean<CampaignReadModel>().exec();
+      const document = await CampaignModel.findOne({ campaignId })
+        .select('campaignId instanceId name description message status')
+        .lean<CampaignReadModel>()
+        .exec();
 
       return document ?? null;
     } catch (error: unknown) {
       throw this.translateError(error);
     }
   }
+
   // ===============================
   // LIST (dashboard principal)
   // ===============================
@@ -29,53 +65,13 @@ export class MongoCampaignReadRepository
         { $sort: { createdAt: -1 } },
         { $skip: skip },
         { $limit: limit },
-        {
-          $project: {
-            campaignId: 1,
-            name: 1,
-            status: 1,
-            scheduledAt: 1,
-            startedAt: 1,
-            completedAt: 1,
-            createdAt: 1,
-            total: { $size: '$recipients' },
-
-            sent: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'sent'] },
-                },
-              },
-            },
-
-            failed: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'failed'] },
-                },
-              },
-            },
-
-            pending: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'pending'] },
-                },
-              },
-            },
-          },
-        },
+        campaignProjection,
       ]);
     } catch (error: unknown) {
       throw this.translateError(error);
     }
   }
+
   // ===============================
   // SINGLE CAMPAIGN SUMMARY
   // ===============================
@@ -84,48 +80,7 @@ export class MongoCampaignReadRepository
       const result = await CampaignModel.aggregate([
         { $match: { campaignId } },
         { $limit: 1 },
-        {
-          $project: {
-            campaignId: 1,
-            name: 1,
-            status: 1,
-            scheduledAt: 1,
-            startedAt: 1,
-            completedAt: 1,
-            createdAt: 1,
-            total: { $size: '$recipients' },
-
-            sent: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'sent'] },
-                },
-              },
-            },
-
-            failed: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'failed'] },
-                },
-              },
-            },
-
-            pending: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'pending'] },
-                },
-              },
-            },
-          },
-        },
+        campaignProjection,
       ]);
 
       return result[0] ?? null;
@@ -144,30 +99,10 @@ export class MongoCampaignReadRepository
           $group: {
             _id: null,
             total: { $sum: 1 },
-
-            running: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'running'] }, 1, 0],
-              },
-            },
-
-            scheduled: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'scheduled'] }, 1, 0],
-              },
-            },
-
-            completed: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'completed'] }, 1, 0],
-              },
-            },
-
-            paused: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'paused'] }, 1, 0],
-              },
-            },
+            running: { $sum: { $cond: [{ $eq: ['$status', 'running'] }, 1, 0] } },
+            scheduled: { $sum: { $cond: [{ $eq: ['$status', 'scheduled'] }, 1, 0] } },
+            completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+            paused: { $sum: { $cond: [{ $eq: ['$status', 'paused'] }, 1, 0] } },
           },
         },
       ]);
@@ -195,23 +130,16 @@ export class MongoCampaignReadRepository
         { $match: { campaignId } },
         {
           $project: {
-            total: { $size: '$recipients' },
-            sent: {
-              $size: {
-                $filter: {
-                  input: '$recipients',
-                  as: 'r',
-                  cond: { $eq: ['$$r.status', 'sent'] },
-                },
-              },
-            },
+            total: { $size: RECIPIENTS_FIELD },
+            sent: countByRecipientStatus(RECIPIENT_STATUS.sent),
+            failed: countByRecipientStatus(RECIPIENT_STATUS.failed),
           },
         },
       ]);
 
       if (!doc[0] || doc[0].total === 0) return 0;
 
-      return Math.round((doc[0].sent / doc[0].total) * 100);
+      return Math.round(((doc[0].sent + doc[0].failed) / doc[0].total) * 100);
     } catch (error) {
       throw this.translateError(error);
     }

@@ -4,6 +4,6 @@ export class CampaignRetryer {
   constructor(private readonly retryWorker: CampaignRetryWorker) {}
 
   async execute(workerId: string): Promise<void> {
-    await this.retryWorker.run(`${workerId}-retry`);
+    await this.retryWorker.start(`${workerId}-retry`);
   }
 }

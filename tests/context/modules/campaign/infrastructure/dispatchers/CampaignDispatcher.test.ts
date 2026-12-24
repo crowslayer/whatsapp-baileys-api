@@ -7,28 +7,38 @@ describe('CampaignDispatcher', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.restoreAllMocks());
 
-  it('locks the next runnable campaign for the worker', async () => {
+  it('locks the next campaign with new recipients for the worker', async () => {
     // Arrange
     const campaign = { campaignId: 'campaign-1' };
-    const repository = { findOneAndLock: vi.fn().mockResolvedValue(campaign) } as unknown as ICampaignRepository;
+    const repository = { lockNext: vi.fn().mockResolvedValue(campaign) } as unknown as ICampaignRepository;
 
     // Act
-    const result = await new CampaignDispatcher(repository).pick('worker-1');
+    const result = await new CampaignDispatcher(repository).pickNew('worker-1');
 
     // Assert
     expect(result).toBe(campaign);
-    const [filter, lockData] = vi.mocked(repository.findOneAndLock).mock.calls[0] ?? [];
-    expect(filter).toEqual(expect.objectContaining({ status: 'running' }));
-    expect(lockData).toEqual(expect.objectContaining({ lockedBy: 'worker-1' }));
-    expect(lockData?.lockExpiresAt).toBeDefined();
+    expect(repository.lockNext).toHaveBeenCalledWith('worker-1');
+  });
+
+  it('locks the next campaign with ready retries for the worker', async () => {
+    // Arrange
+    const campaign = { campaignId: 'campaign-1' };
+    const repository = { lockNextRetry: vi.fn().mockResolvedValue(campaign) } as unknown as ICampaignRepository;
+
+    // Act
+    const result = await new CampaignDispatcher(repository).pickRetry('worker-1-retry');
+
+    // Assert
+    expect(result).toBe(campaign);
+    expect(repository.lockNextRetry).toHaveBeenCalledWith('worker-1-retry');
   });
 
   it('returns null if no campaign could be locked', async () => {
     // Arrange
-    const repository = { findOneAndLock: vi.fn().mockResolvedValue(null) } as unknown as ICampaignRepository;
+    const repository = { lockNext: vi.fn().mockResolvedValue(null) } as unknown as ICampaignRepository;
 
     // Act
-    const result = await new CampaignDispatcher(repository).pick('worker-1');
+    const result = await new CampaignDispatcher(repository).pickNew('worker-1');
 
     // Assert
     expect(result).toBeNull();
