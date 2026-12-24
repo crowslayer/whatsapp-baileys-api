@@ -1,3 +1,7 @@
+import { randomUUID } from 'crypto';
+import fs from 'fs';
+import path from 'path';
+
 import { Router } from 'express';
 import multer from 'multer';
 import { ContainerBuilder } from 'node-dependency-injection';
@@ -17,8 +21,19 @@ import {
 
 import { parseUploadedFile } from '@shared/infrastructure/http/express/ParserUploadFile';
 
+const uploadDir = path.resolve(process.cwd(), './storage/tmp/uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+
 // Configuración de multer para manejo de archivos
-const storage = multer.memoryStorage();
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueName = `${Date.now()}-${randomUUID()}${path.extname(file.originalname)}`;
+    cb(null, uniqueName);
+  },
+});
 const upload = multer({
   storage,
   limits: {
