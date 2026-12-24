@@ -1,3 +1,16 @@
+## [1.9.1](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.9.0...v1.9.1) (2026-12-24)
+
+### Correction of Errors
+
+* **chats:** use provided instanceId instead of raw payload in ChatsUpsert ([aab48c7](https://github.com/crowslayer/whatsapp-baileys-api/commit/aab48c7e516acfd134b524084ecdb54a100e9802))
+
+### Code Refactoring
+
+* **baileys:** modularize message mappers and add remove profile picture support ([a987b0f](https://github.com/crowslayer/whatsapp-baileys-api/commit/a987b0f3a50c5e79c0bbe9029fb56359236cdc1e))
+* **campaign:** refactor workers, policies, and schemas for campaign domain ([e7996fd](https://github.com/crowslayer/whatsapp-baileys-api/commit/e7996fdf7066d2a7a3e0d1a0ec86897b2e68d796))
+* **campaign:** standardize worker interface and improve aggregate domain methods ([8b36059](https://github.com/crowslayer/whatsapp-baileys-api/commit/8b360593c1a38edea8f77357f39471a25b91b36b))
+* **chats:** move IChatStateUpdate interface to domain layer ([ecb0560](https://github.com/crowslayer/whatsapp-baileys-api/commit/ecb05604a3b2b6d7bb0840afce6b28031bcfc143))
+
 ## [1.9.0](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.8.0...v1.9.0) (2026-12-21)
 
 ### New Features
