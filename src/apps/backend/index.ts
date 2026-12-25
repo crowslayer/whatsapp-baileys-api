@@ -10,6 +10,7 @@ dotenv.config();
 
 import { getContainer } from '@apps/backend/dependency-injection';
 import { ExpressApp } from '@apps/backend/http/ExpressApp';
+import { RealtimeEventSubscriber } from '@apps/backend/realtime/RealtimeEventSubscriber';
 import { SocketGateway } from '@apps/backend/realtime/SocketGateway';
 
 import { IEventBus } from '@shared/domain/event/IEventBus';
@@ -49,10 +50,7 @@ async function bootstrap(): Promise<void> {
     domainEventBus.addSubscribers(subscribers);
 
     await mongoConnection.connect();
-
-    // Restore existing connections
     await connectionManager.restoreAll();
-
     // Create Express app
     const app = ExpressApp.create(config, logger, container);
 
@@ -68,13 +66,18 @@ async function bootstrap(): Promise<void> {
 
     const socketGateway = new SocketGateway(
       server,
-      container.get('shared.event_bus'), // NodeEventBus
       container.get('realtime.socket_authenticator'),
       logger,
       config.security?.cors.origins as string[]
     );
 
     socketGateway.init();
+    domainEventBus.addSubscribers(
+      new EventSubscribers([new RealtimeEventSubscriber(socketGateway)])
+    );
+
+    // Register realtime subscribers before restoring connections.
+    await connectionManager.restoreAll();
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
 
@@ -130,7 +133,7 @@ async function bootstrap(): Promise<void> {
 
       await stopCampaignWorkers();
       await mongoConnection.disconnect();
-      socketGateway.close();
+      await socketGateway.close();
       process.exit(0);
     };
 

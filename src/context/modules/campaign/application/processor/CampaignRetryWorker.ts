@@ -1,16 +1,18 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { MessageOrchestrator } from '@shared/application/services/MessageOrchestrator';
+import { EventId } from '@shared/domain/event/EventId';
+import { IEventBus } from '@shared/domain/event/IEventBus';
 import { ILogger } from '@shared/domain/Logger';
 
 import { CampaignMessagingPolicy } from '@modules/campaign/application/processor/CampaignMessagingPolicy';
 import { InstanceRateLimiterFactory } from '@modules/campaign/application/processor/InstanceRateLimiterFactory';
 import { CampaignAggregate } from '@modules/campaign/domain/CampaignAggregate';
 import { CampaignId } from '@modules/campaign/domain/CampaignId';
+import { CampaignProgressUpdatedEvent } from '@modules/campaign/domain/events/CampaignProgressUpdatedEvent';
 import { ICampaignDispatcher } from '@modules/campaign/domain/ICampaignDispatcher';
 import { ICampaignRepository } from '@modules/campaign/domain/ICampaignRepository';
 import { IWorker } from '@modules/campaign/domain/IWorker';
-import { IConnectionEventBus } from '@modules/instances/domain/IConnectionEventBus';
 
 export class CampaignRetryWorker implements IWorker {
   private _running: boolean = false;
@@ -21,7 +23,7 @@ export class CampaignRetryWorker implements IWorker {
     private readonly orchestrator: MessageOrchestrator,
     private readonly limiterFactory: InstanceRateLimiterFactory,
     private readonly dispatcher: ICampaignDispatcher,
-    private readonly eventBus: IConnectionEventBus,
+    private readonly eventBus: IEventBus,
     private readonly logger: ILogger
   ) {}
 
@@ -67,7 +69,7 @@ export class CampaignRetryWorker implements IWorker {
 
     return Promise.resolve();
   }
-
+  // eslint-disable-next-line
   private async processCampaign(campaign: CampaignAggregate, workerId: string): Promise<void> {
     const limiter = this.limiterFactory.get(campaign.instanceId.value);
 
@@ -112,12 +114,19 @@ export class CampaignRetryWorker implements IWorker {
         if (outcome === 'sent') success++;
         else failed++;
 
-        this.eventBus.emit('campaignProgress', {
-          campaignId: fresh.id,
-          sent: fresh.sentRecipients,
-          failed: fresh.failedRecipients,
-          total: fresh.totalRecipients,
-        });
+        await this.eventBus.publish([
+          CampaignProgressUpdatedEvent.create({
+            eventId: EventId.create().value,
+            aggregateId: fresh.id,
+            occurredOn: new Date(),
+            payload: {
+              campaignId: fresh.id,
+              sent: fresh.sentRecipients,
+              failed: fresh.failedRecipients,
+              total: fresh.totalRecipients,
+            },
+          }),
+        ]);
 
         // heartbeat del lock
         await this.repository.extendLock(fresh.campaignId, workerId);

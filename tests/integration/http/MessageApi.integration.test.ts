@@ -3,24 +3,24 @@ import { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SendTextController } from '@apps/backend/http/controllers/messages/SendTextController';
-import { ICommandBus } from '@shared/domain/command/CommandBus';
-import { EventSubscribers } from '@shared/infrastructure/event-bus/EventSubscribers';
-import { InMemoryEventBus } from '@shared/infrastructure/event-bus/in-memory/InMemoryEventBus';
-import { HumanBehaviorService } from '@shared/application/simulation/HumanBehaviorService';
-import { IWhatsAppRuntime } from '@shared/domain/whatsapp/IWhatsAppRuntime';
-import { MessageOrchestrator } from '@shared/application/services/MessageOrchestrator';
-import { IRuntimeManager } from '@shared/domain/whatsapp/IRuntimeManager';
 import { LimiterFactory } from '@modules/campaign/application/LimiterFactory';
 import { InstanceAggregate } from '@modules/instances/domain/InstanceAggregate';
 import { Name } from '@modules/instances/domain/Name';
 import { MongoInstanceRepository } from '@modules/instances/infrastructure/persistence/mongo/MongoInstanceRepository';
 import { WhatsAppInstanceModel } from '@modules/instances/infrastructure/persistence/mongo/WhatsAppInstanceModel';
-import { MongoMessageReadRepository } from '@modules/messages/infrastructure/persistence/mongo/MongoMessageReadRepository';
-import { MongoMessageRepository } from '@modules/messages/infrastructure/persistence/mongo/MongoMessageRepository';
+import { StoreOutgoingMessageSubscriber } from '@modules/messages/application/events/subscribers/StoreOutgoingMessageSubscriber';
 import { SendMessageCommand } from '@modules/messages/application/text/SendMessageCommand';
 import { SendMessageCommandHandler } from '@modules/messages/application/text/SendMessageCommandHandler';
 import { TextMessageSender } from '@modules/messages/application/text/TextMessageSender';
-import { StoreOutgoingMessageSubscriber } from '@modules/messages/application/events/subscribers/StoreOutgoingMessageSubscriber';
+import { MongoMessageReadRepository } from '@modules/messages/infrastructure/persistence/mongo/MongoMessageReadRepository';
+import { MongoMessageRepository } from '@modules/messages/infrastructure/persistence/mongo/MongoMessageRepository';
+import { MessageOrchestrator } from '@shared/application/services/MessageOrchestrator';
+import { HumanBehaviorService } from '@shared/application/simulation/HumanBehaviorService';
+import { ICommandBus } from '@shared/domain/command/CommandBus';
+import { IRuntimeManager } from '@shared/domain/whatsapp/IRuntimeManager';
+import { IWhatsAppRuntime } from '@shared/domain/whatsapp/IWhatsAppRuntime';
+import { EventSubscribers } from '@shared/infrastructure/event-bus/EventSubscribers';
+import { InMemoryEventBus } from '@shared/infrastructure/event-bus/in-memory/InMemoryEventBus';
 import { createApiTestApplication } from '../support/ApiTestApplication';
 import { MongoTestDatabase } from '../support/MongoTestDatabase';
 
@@ -93,10 +93,22 @@ describe('Message API integration', () => {
   });
 
   afterAll(async () => {
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
-    });
-    await database.disconnect();
+    try {
+      if (server?.listening) {
+        await new Promise<void>((resolve, reject) => {
+          server.close((error) => {
+            if (error) {
+              reject(error);
+              return;
+            }
+
+            resolve();
+          });
+        });
+      }
+    } finally {
+      await database.disconnect();
+    }
   }, 60_000);
 
   it('sends text through the HTTP flow and persists the outgoing message event', async () => {

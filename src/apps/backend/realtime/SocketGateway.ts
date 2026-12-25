@@ -2,10 +2,16 @@ import { Server as HttpServer } from 'http';
 
 import { Server, Socket } from 'socket.io';
 
+import {
+  IRealtimePublisher,
+  RealtimePublication,
+} from '@apps/backend/realtime/contracts/IRealtimePublisher';
+import { IServerToClientEvents } from '@apps/backend/realtime/contracts/IServerToClientEvents';
 import { ISocketAuthenticator } from '@apps/backend/realtime/contracts/ISocketAuthenticator';
-import { ISocketUser } from '@apps/backend/realtime/contracts/ISocketUser';
+import { ISocketData } from '@apps/backend/realtime/contracts/ISocketData';
+import { SubscribeAck } from '@apps/backend/realtime/contracts/ISubscribeFailure';
+import { RealtimeRooms } from '@apps/backend/realtime/RealtimeRooms';
 
-import { IEventBus } from '@shared/domain/event/IEventBus';
 import { ILogger } from '@shared/domain/Logger';
 import { UnauthorizedError } from '@shared/infrastructure/errors/UnauthorizedError';
 
@@ -21,27 +27,6 @@ interface ISubscribeCampaignPayload {
 
 type SubscribePayload = ISubscribeInstancePayload | ISubscribeCampaignPayload;
 
-interface ISubscribeSuccess {
-  success: true;
-  room: string;
-}
-
-interface ISubscribeFailure {
-  success: false;
-  error: 'UNAUTHORIZED' | 'FORBIDDEN' | 'INVALID_PAYLOAD' | 'RATE_LIMITED' | 'ROOM_LIMIT_REACHED';
-}
-
-type SubscribeAck = (response: ISubscribeSuccess | ISubscribeFailure) => void;
-
-interface IInstanceEvent {
-  instanceId: string;
-  [key: string]: unknown;
-}
-
-interface ICampaignProgressEvent {
-  campaignId: string;
-  [key: string]: unknown;
-}
 // eslint-disable-next-line
 interface IAuthenticatedSocket extends Socket<
   IClientToServerEvents,
@@ -52,26 +37,14 @@ interface IAuthenticatedSocket extends Socket<
 
 interface IClientToServerEvents {
   subscribe: (payload: SubscribePayload, ack?: SubscribeAck) => void;
+
+  unsubscribe: (payload: SubscribePayload, ack?: SubscribeAck) => void;
 }
 
-interface IServerToClientEvents {
-  qr: (data: IInstanceEvent) => void;
-  connected: (data: IInstanceEvent) => void;
-  disconnected: (data: IInstanceEvent) => void;
-  pairingCode: (data: IInstanceEvent) => void;
-  // eslint-disable-next-line
-  'campaign:progress': (data: ICampaignProgressEvent) => void;
-}
 // eslint-disable-next-line
 interface InterServerEvents {}
 
-interface ISocketData {
-  user: ISocketUser;
-  connectedAt: number;
-  subscriptions: Set<string>;
-}
-
-export class SocketGateway {
+export class SocketGateway implements IRealtimePublisher {
   private _io: Server<IClientToServerEvents, IServerToClientEvents, InterServerEvents, ISocketData>;
 
   private _initialized = false;
@@ -92,9 +65,12 @@ export class SocketGateway {
     }
   >();
 
+  private readonly _roomQueues = new WeakMap<IAuthenticatedSocket, Map<string, Promise<void>>>();
+
+  private readonly _maxRateLimitEntries = 10_000;
+
   constructor(
     server: HttpServer,
-    private readonly eventBus: IEventBus,
     private readonly authenticator: ISocketAuthenticator,
     // private readonly authorization: IRealtimeAuthorization,
     private readonly logger: ILogger,
@@ -142,7 +118,6 @@ export class SocketGateway {
 
     this.registerAuthenticationMiddleware();
     this.registerConnectionHandler();
-    this.registerEventBusHandlers();
 
     this.logger.info('Socket.IO gateway initialized');
   }
@@ -164,6 +139,7 @@ export class SocketGateway {
         socket.data.user = user;
         socket.data.connectedAt = Date.now();
         socket.data.subscriptions = new Set<string>();
+        socket.data.pendingSubscriptions = new Set<string>();
 
         next();
       } catch (error) {
@@ -207,6 +183,10 @@ export class SocketGateway {
       socket.on('disconnect', (reason) => {
         this.handleDisconnect(socket, reason);
       });
+
+      socket.on('unsubscribe', (payload, ack) => {
+        void this.handleUnsubscribe(socket, payload, ack);
+      });
     });
   }
 
@@ -216,92 +196,122 @@ export class SocketGateway {
     payload: unknown,
     ack?: SubscribeAck
   ): Promise<void> {
+    if (!this.consumeSubscribeRateLimit(socket)) {
+      ack?.({
+        success: false,
+        error: 'RATE_LIMITED',
+      });
+      return;
+    }
+
+    if (!this.isValidSubscribePayload(payload)) {
+      ack?.({
+        success: false,
+        error: 'INVALID_PAYLOAD',
+      });
+      return;
+    }
+
+    const room =
+      payload.type === 'instance'
+        ? this.instanceRoom(payload.instanceId)
+        : this.campaignRoom(payload.campaignId);
+
     try {
-      if (!this.consumeSubscribeRateLimit(socket)) {
-        ack?.({
-          success: false,
-          error: 'RATE_LIMITED',
-        });
+      await this.serializeRoomOperation(socket, room, async () => {
+        if (!socket.connected) return;
 
-        return;
-      }
-
-      if (!this.isValidSubscribePayload(payload)) {
-        ack?.({
-          success: false,
-          error: 'INVALID_PAYLOAD',
-        });
-
-        return;
-      }
-
-      if (socket.data.subscriptions.size >= this._maxRoomsPerSocket) {
-        ack?.({
-          success: false,
-          error: 'ROOM_LIMIT_REACHED',
-        });
-
-        return;
-      }
-
-      const user = socket.data.user;
-
-      if (payload.type === 'instance') {
-        const authorized = false; // await this.authorization.canSubscribeToInstance(
-        //   user,
-        //   payload.instanceId
-        // );
-
-        if (!authorized) {
-          this.logger.warn(`Unauthorized instance subscription: userId=${user.userId}`);
-
+        if (socket.data.subscriptions.has(room)) {
           ack?.({
-            success: false,
-            error: 'FORBIDDEN',
+            success: true,
+            room,
           });
-
           return;
         }
 
-        const room = this.instanceRoom(payload.instanceId);
+        if (socket.data.subscriptions.size >= this._maxRoomsPerSocket) {
+          ack?.({
+            success: false,
+            error: 'ROOM_LIMIT_REACHED',
+          });
+          return;
+        }
 
-        await socket.join(room);
+        socket.data.pendingSubscriptions.add(room);
 
-        socket.data.subscriptions.add(room);
+        try {
+          const user = socket.data.user;
+
+          const authorized =
+            payload.type === 'instance'
+              ? false // await this.authorization.canSubscribeToInstance(user, payload.instanceId)
+              : false; // await this.authorization.canSubscribeToCampaign(user, payload.campaignId);
+
+          if (!authorized) {
+            this.logger.warn(`Unauthorized subscription: userId=${user.userId} room=${room}`);
+
+            ack?.({
+              success: false,
+              error: 'FORBIDDEN',
+            });
+            return;
+          }
+
+          if (!socket.connected) return;
+
+          await socket.join(room);
+
+          socket.data.subscriptions.add(room);
+
+          ack?.({
+            success: true,
+            room,
+          });
+        } finally {
+          socket.data.pendingSubscriptions.delete(room);
+        }
+      });
+    } catch (error) {
+      this.logger.error('Socket subscription failed', error);
+
+      ack?.({
+        success: false,
+        error: 'INTERNAL_ERROR',
+      });
+    }
+  }
+
+  private async handleUnsubscribe(
+    socket: IAuthenticatedSocket,
+    payload: unknown,
+    ack?: SubscribeAck
+  ): Promise<void> {
+    if (!this.isValidSubscribePayload(payload)) {
+      ack?.({
+        success: false,
+        error: 'INVALID_PAYLOAD',
+      });
+      return;
+    }
+
+    const room =
+      payload.type === 'instance'
+        ? this.instanceRoom(payload.instanceId)
+        : this.campaignRoom(payload.campaignId);
+
+    try {
+      await this.serializeRoomOperation(socket, room, async () => {
+        await socket.leave(room);
+
+        socket.data.subscriptions.delete(room);
 
         ack?.({
           success: true,
           room,
         });
-
-        return;
-      }
-
-      const authorized = false; // await this.authorization.canSubscribeToCampaign(user, payload.campaignId);
-
-      if (!authorized) {
-        this.logger.warn(`Unauthorized campaign subscription: userId=${user.userId}`);
-
-        ack?.({
-          success: false,
-          error: 'FORBIDDEN',
-        });
-
-        return;
-      }
-
-      const room = this.campaignRoom(payload.campaignId);
-
-      await socket.join(room);
-
-      socket.data.subscriptions.add(room);
-
-      ack?.({
-        success: true,
-        room,
       });
     } catch (error) {
-      this.logger.error('Socket subscription failed', error);
+      this.logger.error('Socket unsubscribe failed', error);
 
       ack?.({
         success: false,
@@ -311,18 +321,18 @@ export class SocketGateway {
   }
 
   private isValidSubscribePayload(payload: unknown): payload is SubscribePayload {
-    if (typeof payload !== 'object' || payload === null) {
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
       return false;
     }
 
     const value = payload as Record<string, unknown>;
 
     if (value.type === 'instance') {
-      return this.isValidIdentifier(value.instanceId);
+      return Object.keys(value).length === 2 && this.isValidIdentifier(value.instanceId);
     }
 
     if (value.type === 'campaign') {
-      return this.isValidIdentifier(value.campaignId);
+      return Object.keys(value).length === 2 && this.isValidIdentifier(value.campaignId);
     }
 
     return false;
@@ -343,13 +353,24 @@ export class SocketGateway {
   }
 
   private consumeSubscribeRateLimit(socket: IAuthenticatedSocket): boolean {
-    const key = socket.data.user?.userId ?? socket.id;
-
+    const key = socket.data.user.userId;
     const now = Date.now();
 
     let counter = this._subscribeCounters.get(key);
 
     if (!counter || counter.resetAt <= now) {
+      if (!counter && this._subscribeCounters.size >= this._maxRateLimitEntries) {
+        for (const [userId, value] of this._subscribeCounters) {
+          if (value.resetAt <= now) {
+            this._subscribeCounters.delete(userId);
+          }
+        }
+
+        if (this._subscribeCounters.size >= this._maxRateLimitEntries) {
+          return false;
+        }
+      }
+
       counter = {
         count: 0,
         resetAt: now + this._subscribeWindowMs,
@@ -362,70 +383,30 @@ export class SocketGateway {
       return false;
     }
 
-    counter.count += 1;
+    counter.count++;
 
     return true;
   }
+  // eslint-disable-next-line
+  publish(message: RealtimePublication): void {
+    if (!this._initialized) return;
 
-  private registerEventBusHandlers(): void {
-    // this.eventBus.publish('qr', (data: IInstanceEvent) => {
-    //   if (!this.isValidInstanceEvent(data)) {
-    //     return;
-    //   }
-    //   this._io.to(this.instanceRoom(data.instanceId)).emit('qr', data);
-    // });
-    // this.eventBus.on('connected', (data: IInstanceEvent) => {
-    //   if (!this.isValidInstanceEvent(data)) {
-    //     return;
-    //   }
-    //   this._io.to(this.instanceRoom(data.instanceId)).emit('connected', data);
-    // });
-    // this.eventBus.on('disconnected', (data: IInstanceEvent) => {
-    //   if (!this.isValidInstanceEvent(data)) {
-    //     return;
-    //   }
-    //   this._io.to(this.instanceRoom(data.instanceId)).emit('disconnected', data);
-    // });
-    // this.eventBus.on('pairingCode', (data: IInstanceEvent) => {
-    //   if (!this.isValidInstanceEvent(data)) {
-    //     return;
-    //   }
-    //   this._io.to(this.instanceRoom(data.instanceId)).emit('pairingCode', data);
-    // });
-    // this.eventBus.on('campaignProgress', (data: ICampaignProgressEvent) => {
-    //   if (!this.isValidCampaignEvent(data)) {
-    //     return;
-    //   }
-    //   this._io.to(this.campaignRoom(data.campaignId)).emit('campaign:progress', data);
-    // });
-  }
-
-  private isValidInstanceEvent(data: unknown): data is IInstanceEvent {
-    if (typeof data !== 'object' || data === null) {
-      return false;
+    switch (message.name) {
+      case 'qr':
+        this._io.to(message.room).emit('qr', message.payload);
+        break;
+      case 'campaign.progress':
+        this._io.to(message.room).emit('campaign', message.payload);
+        break;
     }
-
-    const instanceId = (data as Record<string, unknown>).instanceId;
-
-    return this.isValidIdentifier(instanceId);
-  }
-
-  private isValidCampaignEvent(data: unknown): data is ICampaignProgressEvent {
-    if (typeof data !== 'object' || data === null) {
-      return false;
-    }
-
-    const campaignId = (data as Record<string, unknown>).campaignId;
-
-    return this.isValidIdentifier(campaignId);
   }
 
   private instanceRoom(instanceId: string): string {
-    return `instance:${instanceId}`;
+    return RealtimeRooms.instance(instanceId);
   }
 
   private campaignRoom(campaignId: string): string {
-    return `campaign:${campaignId}`;
+    return RealtimeRooms.campaign(campaignId);
   }
 
   private handleDisconnect(socket: IAuthenticatedSocket, reason: string): void {
@@ -436,17 +417,52 @@ export class SocketGateway {
     );
 
     socket.data.subscriptions.clear();
-
-    this._subscribeCounters.delete(user.userId);
   }
 
-  close(): void {
+  private async serializeRoomOperation<T>(
+    socket: IAuthenticatedSocket,
+    room: string,
+    operation: () => Promise<T>
+  ): Promise<T> {
+    let queues = this._roomQueues.get(socket);
+
+    if (!queues) {
+      queues = new Map<string, Promise<void>>();
+      this._roomQueues.set(socket, queues);
+    }
+
+    const previous = queues.get(room);
+
+    let release!: () => void;
+
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    queues.set(room, current);
+
+    await previous?.catch(() => undefined);
+
+    try {
+      return await operation();
+    } finally {
+      release();
+
+      if (queues.get(room) === current) {
+        queues.delete(room);
+      }
+    }
+  }
+
+  async close(): Promise<void> {
     if (!this._initialized) return;
     this._initialized = false;
 
     this._subscribeCounters.clear();
 
-    this._io.close();
+    await new Promise<void>((resolve) => {
+      this._io.close(() => resolve());
+    });
 
     this.logger.info('Socket.IO gateway cloased');
   }
