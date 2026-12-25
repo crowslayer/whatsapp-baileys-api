@@ -1,3 +1,11 @@
+## [1.9.2](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.9.1...v1.9.2) (2026-12-25)
+
+### Code Refactoring
+
+* **instances:** flatten request body structure in ConnectInstanceController ([81278a1](https://github.com/crowslayer/whatsapp-baileys-api/commit/81278a18f7f974c8b463f5dc1e261d662f8ad62f))
+* **multimedia:** configure multer to use disk storage for file uploads ([a2443a7](https://github.com/crowslayer/whatsapp-baileys-api/commit/a2443a707522a452adeb611e1a8cd10b191f6566))
+* **realtime:** migrate campaign progress and QR events to event bus and update gateway ([bc4c38e](https://github.com/crowslayer/whatsapp-baileys-api/commit/bc4c38e03bc50e5bd52e34c7f66976ac33f7a74a))
+
 ## [1.9.1](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.9.0...v1.9.1) (2026-12-24)
 
 ### Correction of Errors
