@@ -1,3 +1,9 @@
+## [1.9.3](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.9.2...v1.9.3) (2027-01-01)
+
+### Code Refactoring
+
+* **config:** extract CORS and rate limits configuration into dedicated builders ([d656f50](https://github.com/crowslayer/whatsapp-baileys-api/commit/d656f5022cdadd5fd754d6b8052230a4f74aa27b))
+
 ## [1.9.2](https://github.com/crowslayer/whatsapp-baileys-api/compare/v1.9.1...v1.9.2) (2026-12-25)
 
 ### Code Refactoring
