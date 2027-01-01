@@ -7,7 +7,7 @@ export class DatabaseConfigBuilder {
 
     switch (DB_TYPE) {
       case 'mongoose':
-        return {
+        return Object.freeze({
           type: 'mongoose',
           enabled: toBoolean(process.env.DB_ENABLED),
           uri: required('DB_URI', process.env.DB_URI),
@@ -17,10 +17,10 @@ export class DatabaseConfigBuilder {
             minPoolSize:
               toNumber('DB_OPTIONS_MIN_POOL_SIZE', process.env.DB_OPTIONS_MIN_POOL_SIZE) ?? 5,
           },
-        };
+        });
 
       case 'typeorm':
-        return {
+        return Object.freeze({
           type: 'typeorm',
           enabled: true,
           dialect: 'postgres',
@@ -30,10 +30,10 @@ export class DatabaseConfigBuilder {
           password: required('DB_PASS', process.env.DB_PASS),
           database: required('DB_NAME', process.env.DB_NAME),
           entities: [],
-        };
+        });
 
       case 'sequelize':
-        return {
+        return Object.freeze({
           type: 'sequelize',
           enabled: true,
           dialect: 'postgres',
@@ -43,7 +43,7 @@ export class DatabaseConfigBuilder {
           password: required('DB_PASS', process.env.DB_PASS),
           database: required('DB_NAME', process.env.DB_NAME),
           models: [],
-        };
+        });
 
       default:
         throw new Error(`Unsupported DB_TYPE: ${DB_TYPE}`);

@@ -11,13 +11,20 @@ export interface IBaseDatabaseConfig {
   type: DatabaseType;
 }
 
+export interface ICorsConfig {
+  origins: string[];
+  allowedHeaders: string[];
+  allowedMethods: string[];
+  allowedCredentials: boolean;
+  allowedMaxAge: number;
+  allowedExposeHeaders: string[];
+}
+
 export type SecurityType = 'jwt' | 'oauth2';
 export interface IBaseSecurityConfig {
   enabled: boolean;
   type: SecurityType;
-  cors: {
-    origins: string[];
-  };
+  cors: ICorsConfig;
   protectRoutes: boolean;
   enabledRateLimit?: boolean;
 }
@@ -128,6 +135,12 @@ export interface IWebhookConfig {
   blockReserved: boolean;
 }
 
+export interface IRateLimitConfig {
+  enabled: boolean;
+  windowMs: number;
+  max: number;
+}
+
 export type ISecurityConfig = IJwtSecurityConfig | IOAuth2SecurityConfig;
 export type Environment = 'development' | 'production' | 'test' | 'staging';
 
@@ -137,4 +150,6 @@ export interface IConfig {
   database?: IDatabaseConfig;
   security?: ISecurityConfig;
   webhooks?: IWebhookConfig;
+  rateLimits?: IRateLimitConfig;
+  
 }

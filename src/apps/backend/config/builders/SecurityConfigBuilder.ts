@@ -1,8 +1,8 @@
 import { ISecurityConfig } from '@apps/backend/config';
+import { CorsConfigBuilder } from '@apps/backend/config/builders/CorsConfigBuilder';
 import {
   parseEnvironment,
   parseJwtExpiry,
-  parseOrigins,
   required,
   toBoolean,
 } from '@apps/backend/config/builders/Utils';
@@ -14,19 +14,19 @@ export class SecurityConfigBuilder {
     const environment = parseEnvironment(process.env.NODE_ENV);
 
     const SECURITY_TYPE = required('SECURITY_TYPE', process.env.SECURITY_TYPE);
-    const corsOrigins = SecurityConfigBuilder.buildCorsOrigins(environment);
+    const corsConfig = CorsConfigBuilder.build();
     const protectedRoutes =
       environment === 'production' ? true : toBoolean(process.env.PROTECT_ROUTES);
 
     const base = {
-      cors: { origins: corsOrigins },
+      cors: corsConfig,
       protectRoutes: protectedRoutes,
       enabledRateLimit: toBoolean(process.env.ENABLED_RATE_LIMITS),
     };
 
     switch (SECURITY_TYPE) {
       case 'jwt':
-        return {
+        return Object.freeze({
           ...base,
           type: 'jwt',
           enabled: protectedRoutes,
@@ -44,10 +44,10 @@ export class SecurityConfigBuilder {
             issuer: envString('JWT_ISSUER'),
             audience: envString('JWT_AUDIENCE'),
           },
-        };
+        });
 
       case 'oauth2':
-        return {
+        return Object.freeze({
           ...base,
           type: 'oauth2',
           enabled: protectedRoutes,
@@ -56,26 +56,11 @@ export class SecurityConfigBuilder {
             clientSecret: required('OAUTH_CLIENT_SECRET', process.env.OAUTH_CLIENT_SECRET),
             authorizationServer: required('OAUTH_AUTH_SERVER', process.env.OAUTH_AUTH_SERVER),
           },
-        };
+        });
 
       default:
         throw new Error(`Unsupported SECURITY_TYPE: "${SECURITY_TYPE}". Use jwt | oauth2`);
     }
-  }
-
-  private static buildCorsOrigins(environment: string): string[] {
-    const raw = process.env.ACCEPTED_ORIGINS ?? '';
-
-    if (!raw && environment === 'production')
-      throw new Error('ACCEPTED_ORIGINS is required in production');
-
-    const origins = raw
-      ? parseOrigins(raw)
-      : ['http://localhost:8080', 'http://localhost:4200', 'http://localhost:3000'];
-
-    if (origins.length === 0) throw new Error('ACCEPTED_ORIGINS contains no valid URLs');
-
-    return origins;
   }
 
   private static validateJwtSecret(environment: string, secret: string): string {

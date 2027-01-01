@@ -1,4 +1,5 @@
 import { DatabaseConfigBuilder } from '@apps/backend/config/builders/DatabaseConfigBuilder';
+import { RateLimitsBuilder } from '@apps/backend/config/builders/RateLimitsBuilder';
 import { SecurityConfigBuilder } from '@apps/backend/config/builders/SecurityConfigBuilder';
 import { toPort } from '@apps/backend/config/builders/Utils';
 import { WebhookConfigBuilder } from '@apps/backend/config/builders/WebhookConfigBuilder';
@@ -32,6 +33,7 @@ export class FactoryConfig {
       database: DatabaseConfigBuilder.build(),
       security: SecurityConfigBuilder.build(),
       webhooks: WebhookConfigBuilder.build(),
+      rateLimits: RateLimitsBuilder.build(),
     });
   }
 
