@@ -49,14 +49,14 @@ export default [
       // ========================================
       'prettier/prettier': [
         'error',
-        {
-          semi: true,
-          singleQuote: true,
-          tabWidth: 2,
-          trailingComma: 'es5',
-          printWidth: 100,
-          arrowParens: 'always',
-        },
+        // {
+        //   semi: true,
+        //   singleQuote: true,
+        //   tabWidth: 2,
+        //   trailingComma: 'es5',
+        //   printWidth: 100,
+        //   arrowParens: 'always',
+        // },
       ],
 
       // ========================================
@@ -336,7 +336,7 @@ export default [
     ignores: [
       'node_modules/',
       'dist/',
-      'tests',
+      // 'tests',
       'e2e/',
       'build/',
       'scripts/',
@@ -346,7 +346,7 @@ export default [
       'performance/',
       '*.min.js',
       '*.d.ts',
-      '*.test.ts',
+      // '*.test.ts',
       '.env',
       '.env.*',
       'vitest.*',
